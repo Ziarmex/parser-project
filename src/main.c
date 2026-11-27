@@ -154,6 +154,34 @@ static void report_parse_error(enum mpng_status st, const struct mpng* img)
     case MPNG_ERR_NOMEM:
         fprintf(stderr, "Out of memory\n");
         break;
+    case MPNG_ERR_NO_HEADER:
+        fprintf(stderr, "No H block found\n");
+        break;
+    case MPNG_ERR_DUPLICATE_HEADER:
+        fprintf(stderr, "More than one H block\n");
+        break;
+    case MPNG_ERR_HEADER_LEN:
+        fprintf(stderr, "H block must contain exactly 9 bytes\n");
+        break;
+    case MPNG_ERR_BAD_CATEGORY:
+        fprintf(stderr, "Invalid pixel category (expected 0..3)\n");
+        break;
+    case MPNG_ERR_UNSUPPORTED_CAT:
+        fprintf(stderr, "Unsupported pixel category 3 (P8C not implemented yet)\n");
+        break;
+    case MPNG_ERR_UNKNOWN_BLOCK:
+        fprintf(stderr, "Unknown block type '%c'\n", img->diag.block_type);
+        break;
+    case MPNG_ERR_BLOCK_ORDER:
+        /* Kept for compatibility; the parser no longer enforces an order. */
+        fprintf(stderr, "Invalid block order\n");
+        break;
+    case MPNG_ERR_NO_DATA:
+        fprintf(stderr, "No D block found\n");
+        break;
+    case MPNG_ERR_TRAILING_BYTES:
+        fprintf(stderr, "Trailing bytes after the last block\n");
+        break;
     }
 }
 

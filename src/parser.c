@@ -1,5 +1,4 @@
 #include "parser.h"
-
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,6 +28,10 @@ static int is_printable_ascii(unsigned char c)
     return c >= 0x20 && c <= 0x7E;
 }
 
+/* Number of pixel bytes the H block calls for. Shared by the pre-allocation
+ * check in validate_and_measure() and the final defensive check below. */
+static enum mpng_status expected_pixel_bytes(uint8_t categorie, uint32_t largeur, uint32_t hauteur, uint64_t* expected);
+
 void mpng_free(struct mpng* img)
 {
     free(img->pixels);
@@ -37,62 +40,171 @@ void mpng_free(struct mpng* img)
     img->pixels_len = 0;
     img->comments = NULL;
     img->n_comments = 0;
+    img->has_header = 0;
+    img->largeur = 0;
+    img->hauteur = 0;
+    img->categorie = 0;
+    /* diag is deliberately kept: the caller reads it after a failed parse. */
 }
 
-// First pass: add up the D data and count the C blocks so each buffer can be
-// allocated ONCE. (No realloc(ptr, 0): its result is implementation defined,
-// and treating its NULL as "out of memory" caused a double free.)
-// This walk stops silently at a truncated block; the real walk in
-// mpng_parse() is the one that reports it, so errors still come out in file
-// order.
-static void measure(const unsigned char* buf, size_t len, size_t* pixels_total,
-                    size_t* n_comments)
+/* A block type is printed in error messages. Never pass an arbitrary byte to
+ * printf(); an ESC or other control byte could manipulate the terminal. */
+static char safe_block_type(unsigned char c)
 {
+    return is_printable_ascii(c) ? (char) c : '?';
+}
+
+// Single validation/measurement pass. This is the ONLY place that decides
+// whether the block structure is legal; mpng_parse() afterwards only copies
+// the bytes this pass has already accepted. Everything is checked before any
+// allocation, so a malformed file can never leave a half-filled buffer behind.
+static enum mpng_status validate_and_measure(const unsigned char* buf, size_t len, struct mpng* out, size_t* pixels_total, size_t* n_comments, struct mpng_diag* diag)
+{
+    size_t pos = MPNG_MAGIC_LEN;
+    int seen_header = 0;
+    int seen_data = 0;
+
     *pixels_total = 0;
     *n_comments = 0;
 
-    for (size_t pos = MPNG_MAGIC_LEN; pos + BLOCK_HEAD_LEN <= len;) {
-        const unsigned char* b = buf + pos;
-        size_t lambda = read_le16(b + 1);
-
-        if (lambda > len - pos - BLOCK_HEAD_LEN) {
-            return;
-        }
-        if (b[0] == 'D') {
-            *pixels_total += lambda;
-        } else if (b[0] == 'C') {
-            (*n_comments)++;
-        }
-        pos += BLOCK_HEAD_LEN + lambda;
+    /* The magic is present but not a single block follows it. */
+    if (len == MPNG_MAGIC_LEN) {
+        return MPNG_ERR_NO_HEADER;
     }
+
+    while (pos < len) {
+        char type;
+        uint16_t lambda;
+        const unsigned char* content;
+
+        /* One or two stray bytes after the last complete block. */
+        if (len - pos < BLOCK_HEAD_LEN) {
+            diag->block_type = safe_block_type(buf[pos]);
+            return MPNG_ERR_TRAILING_BYTES;
+        }
+
+        type = (char) buf[pos];
+        lambda = read_le16(buf + pos + 1);
+        content = buf + pos + BLOCK_HEAD_LEN;
+
+        /* The block content must fit inside the file. */
+        if ((size_t) lambda > len - pos - BLOCK_HEAD_LEN) {
+            diag->block_type = safe_block_type((unsigned char) type);
+            return MPNG_ERR_TRUNCATED;
+        }
+
+        switch (type) {
+        case 'H':
+            /* Exactly one H. Its position is free: C and D may precede it. */
+            if (seen_header) {
+                return MPNG_ERR_DUPLICATE_HEADER;
+            }
+            /* Be strict: 9 bytes, no undefined trailing bytes in H. */
+            if (lambda != HEADER_LEN) {
+                return MPNG_ERR_HEADER_LEN;
+            }
+            if (content[8] > MPNG_CAT_P8C) {
+                return MPNG_ERR_BAD_CATEGORY;
+            }
+            if (content[8] == MPNG_CAT_P8C) {
+                /* Full P8C support comes in a later step. */
+                return MPNG_ERR_UNSUPPORTED_CAT;
+            }
+            seen_header = 1;
+            out->has_header = 1;
+            out->largeur = read_le32(content);
+            out->hauteur = read_le32(content + 4);
+            out->categorie = content[8];
+            break;
+
+        case 'C':
+            /* A comment is legal before or after H, even after a D block. */
+            for (uint16_t i = 0; i < lambda; i++) {
+                if (!is_printable_ascii(content[i])) {
+                    return MPNG_ERR_COMMENT_CHARS;
+                }
+            }
+            (*n_comments)++;
+            break;
+
+        case 'D':
+            /* D may appear before H; just remember it, no copy yet. */
+            seen_data = 1;
+            *pixels_total += lambda;
+            break;
+
+        default:
+            diag->block_type = safe_block_type((unsigned char) type);
+            return MPNG_ERR_UNKNOWN_BLOCK;
+        }
+
+        pos += BLOCK_HEAD_LEN + (size_t) lambda;
+    }
+
+    if (!seen_header) {
+        return MPNG_ERR_NO_HEADER;
+    }
+    if (!seen_data) {
+        return MPNG_ERR_NO_DATA;
+    }
+
+    /* Check the pixel count BEFORE allocating anything. H may have been the
+     * last block, so this is the first point where dimensions are known. */
+    {
+        uint64_t expected;
+        enum mpng_status st =
+            expected_pixel_bytes(out->categorie, out->largeur, out->hauteur,
+                                 &expected);
+        if (st != MPNG_OK) {
+            return st;
+        }
+        if ((uint64_t) *pixels_total != expected) {
+            diag->expected = expected;
+            diag->got = *pixels_total;
+            return MPNG_ERR_PIXEL_COUNT;
+        }
+    }
+    return MPNG_OK;
 }
 
-// Check the amount of pixel data against the header (uint64_t so that
-// largeur * hauteur cannot overflow).
-//   NEB: 1 bit per pixel   -> ceil(w * h / 8) bytes
-//   NVG: 1 byte per pixel  -> w * h bytes
-//   C24: 3 bytes per pixel -> 3 * w * h bytes
-// Unknown categories are not checked.
-static enum mpng_status check_pixel_len(struct mpng* img)
+// Number of pixel bytes requested by the H block. uint64_t arithmetic keeps
+// largeur * hauteur (and * 3) from overflowing on 32-bit size_t platforms.
+static enum mpng_status expected_pixel_bytes(uint8_t categorie, uint32_t largeur,
+                                             uint32_t hauteur, uint64_t* expected)
 {
-    if (img->categorie > MPNG_CAT_C24) {
+    uint64_t nb_pixels = (uint64_t) largeur * hauteur;
+
+    switch (categorie) {
+    case MPNG_CAT_NEB:
+        *expected = (nb_pixels + 7) / 8; /* 1 bit per pixel */
         return MPNG_OK;
-    }
-
-    uint64_t nb_pixels = (uint64_t) img->largeur * img->hauteur;
-    uint64_t expected;
-
-    if (img->categorie == MPNG_CAT_NEB) {
-        expected = (nb_pixels + 7) / 8;
-    } else if (img->categorie == MPNG_CAT_NVG) {
-        expected = nb_pixels;
-    } else {
+    case MPNG_CAT_NVG:
+        *expected = nb_pixels;           /* 1 byte per pixel */
+        return MPNG_OK;
+    case MPNG_CAT_C24:
         if (nb_pixels > UINT64_MAX / 3) {
             return MPNG_ERR_TOO_LARGE;
         }
-        expected = nb_pixels * 3;
+        *expected = nb_pixels * 3;       /* 3 bytes per pixel */
+        return MPNG_OK;
+    case MPNG_CAT_P8C:
+        return MPNG_ERR_UNSUPPORTED_CAT;
+    default:
+        return MPNG_ERR_BAD_CATEGORY;
     }
+}
 
+// Final defensive check, after the second pass has filled pixels_len. The
+// authoritative comparison already happened before any allocation.
+static enum mpng_status check_pixel_len(struct mpng* img)
+{
+    uint64_t expected;
+    enum mpng_status st = expected_pixel_bytes(img->categorie, img->largeur,
+                                               img->hauteur, &expected);
+
+    if (st != MPNG_OK) {
+        return st;
+    }
     if (img->pixels_len != expected) {
         img->diag.expected = expected;
         img->diag.got = img->pixels_len;
@@ -119,7 +231,11 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
         goto cleanup;
     }
 
-    measure(buf, len, &pixels_total, &n_comments);
+    st = validate_and_measure(buf, len, out, &pixels_total, &n_comments,
+                              &out->diag);
+    if (st != MPNG_OK) {
+        goto cleanup;
+    }
 
     // No D data (or no C block) keeps the pointer NULL with a length of 0.
     if (pixels_total > 0) {
@@ -138,7 +254,7 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
     }
 
     // Walk the blocks one by one. The counters below cannot overrun the
-    // buffers because measure() walked exactly the same blocks.
+    // buffers because validate_and_measure() accepted exactly these blocks.
     while (offset + BLOCK_HEAD_LEN <= len) {
         const unsigned char* block = buf + offset;
         char type = (char) block[0];
@@ -183,7 +299,7 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
             }
         }
 
-        offset += BLOCK_HEAD_LEN + lambda;
+        offset += BLOCK_HEAD_LEN + (size_t) lambda;
     }
 
     st = check_pixel_len(out);
