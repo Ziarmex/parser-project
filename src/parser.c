@@ -44,6 +44,7 @@ void mpng_free(struct mpng* img)
     img->largeur = 0;
     img->hauteur = 0;
     img->categorie = 0;
+    img->palette_colors = 0;
     /* diag is deliberately kept: the caller reads it after a failed parse. */
 }
 
@@ -63,9 +64,13 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
     size_t pos = MPNG_MAGIC_LEN;
     int seen_header = 0;
     int seen_data = 0;
+    int seen_palette = 0;
+    int palette_before_data = 0;
+    char last_type = 0;
 
     *pixels_total = 0;
     *n_comments = 0;
+    out->palette_colors = 0;
 
     /* The magic is present but not a single block follows it. */
     if (len == MPNG_MAGIC_LEN) {
@@ -106,10 +111,6 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
             if (content[8] > MPNG_CAT_P8C) {
                 return MPNG_ERR_BAD_CATEGORY;
             }
-            if (content[8] == MPNG_CAT_P8C) {
-                /* Full P8C support comes in a later step. */
-                return MPNG_ERR_UNSUPPORTED_CAT;
-            }
             seen_header = 1;
             out->has_header = 1;
             out->largeur = read_le32(content);
@@ -127,9 +128,29 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
             (*n_comments)++;
             break;
 
+        case 'P':
+            /* A single palette, only before the first D block. */
+            if (seen_palette) {
+                return MPNG_ERR_MULTIPLE_PALETTE;
+            }
+            if (seen_data) {
+                return MPNG_ERR_PALETTE_ORDER;
+            }
+            if (lambda == 0 || lambda % 3 != 0
+                || lambda > sizeof(out->palette)) {
+                return MPNG_ERR_PALETTE_SIZE;
+            }
+            out->palette_colors = lambda / 3;
+            memcpy(out->palette, content, lambda);
+            seen_palette = 1;
+            break;
+
         case 'D':
             /* D may appear before H; just remember it, no copy yet. */
-            seen_data = 1;
+            if (!seen_data) {
+                seen_data = 1;
+                palette_before_data = (last_type == 'P');
+            }
             *pixels_total += lambda;
             break;
 
@@ -138,6 +159,7 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
             return MPNG_ERR_UNKNOWN_BLOCK;
         }
 
+        last_type = type;
         pos += BLOCK_HEAD_LEN + (size_t) lambda;
     }
 
@@ -146,6 +168,16 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
     }
     if (!seen_data) {
         return MPNG_ERR_NO_DATA;
+    }
+
+    /* P8C needs a palette immediately before the first D; every other
+     * category must not carry one. */
+    if (out->categorie == MPNG_CAT_P8C) {
+        if (!seen_palette || !palette_before_data) {
+            return MPNG_ERR_PALETTE_ORDER;
+        }
+    } else if (seen_palette) {
+        return MPNG_ERR_PALETTE_ORDER;
     }
 
     /* Check the pixel count BEFORE allocating anything. H may have been the
@@ -188,7 +220,8 @@ static enum mpng_status expected_pixel_bytes(uint8_t categorie, uint32_t largeur
         *expected = nb_pixels * 3;       /* 3 bytes per pixel */
         return MPNG_OK;
     case MPNG_CAT_P8C:
-        return MPNG_ERR_UNSUPPORTED_CAT;
+        *expected = nb_pixels;           /* 1 palette index per pixel */
+        return MPNG_OK;
     default:
         return MPNG_ERR_BAD_CATEGORY;
     }
@@ -291,6 +324,8 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
             out->comments[out->n_comments].text = content;
             out->comments[out->n_comments].len = lambda;
             out->n_comments++;
+        } else if (type == 'P') {
+            // Copied and validated in the first pass; nothing to do here.
         } else if (type == 'D') {
             // Empty blocks are skipped so we never memcpy into a NULL buffer.
             if (lambda > 0) {
@@ -303,6 +338,19 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
     }
 
     st = check_pixel_len(out);
+    if (st != MPNG_OK) {
+        goto cleanup;
+    }
+
+    // Every P8C pixel is an index into the validated palette.
+    if (out->categorie == MPNG_CAT_P8C) {
+        for (size_t i = 0; i < out->pixels_len; i++) {
+            if (out->pixels[i] >= out->palette_colors) {
+                st = MPNG_ERR_PALETTE_INDEX;
+                goto cleanup;
+            }
+        }
+    }
 
 cleanup:
     if (st != MPNG_OK) {

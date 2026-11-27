@@ -33,11 +33,15 @@ enum mpng_status {
     MPNG_ERR_DUPLICATE_HEADER,/* more than one H block                      */
     MPNG_ERR_HEADER_LEN,     /* H length is not exactly 9 bytes             */
     MPNG_ERR_BAD_CATEGORY,   /* category byte is outside 0..3               */
-    MPNG_ERR_UNSUPPORTED_CAT,/* valid category that is not implemented yet  */
-    MPNG_ERR_UNKNOWN_BLOCK,  /* block type other than H/C/D                 */
+    MPNG_ERR_UNSUPPORTED_CAT,/* kept for compatibility; no longer returned   */
+    MPNG_ERR_UNKNOWN_BLOCK,  /* block type other than H/C/P/D               */
     MPNG_ERR_BLOCK_ORDER,    /* kept for compatibility; no longer returned   */
     MPNG_ERR_NO_DATA,        /* no D block at all                           */
-    MPNG_ERR_TRAILING_BYTES  /* 1 or 2 bytes after the last block           */
+    MPNG_ERR_TRAILING_BYTES, /* 1 or 2 bytes after the last block           */
+    MPNG_ERR_PALETTE_SIZE,   /* P block is empty, not n*3 bytes or > 768    */
+    MPNG_ERR_MULTIPLE_PALETTE, /* more than one P block                     */
+    MPNG_ERR_PALETTE_ORDER,  /* P missing, misplaced, or on a non-P8C image */
+    MPNG_ERR_PALETTE_INDEX   /* P8C pixel index >= palette_colors           */
 };
 
 /* One C block. `text` points INTO the buffer given to mpng_parse(). */
@@ -67,12 +71,17 @@ struct mpng {
     unsigned char* pixels;         /* all D blocks concatenated (owned) */
     size_t pixels_len;
 
+    unsigned char palette[256 * 3]; /* P8C palette, up to 256 RGB entries */
+    unsigned int palette_colors;    /* number of valid entries (0..256)   */
+
     struct mpng_diag diag;
 };
 
 /*
  * Parse the Mini-PNG held in buf[0..len). Blocks may appear in any order
  * after the magic, provided there is exactly one valid H and at least one D.
+ * A P block is valid only for category 3 and must come directly before the
+ * first D block.
  *
  * Returns MPNG_OK, or an error code. `out` is always overwritten:
  *  - on success it owns allocated memory: release it with mpng_free();

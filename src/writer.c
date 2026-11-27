@@ -44,10 +44,12 @@ int mpng_write_neb(const char* filename, uint32_t largeur, uint32_t hauteur,
                       comment);
 }
 
-/* Generic writer: the category (0 = NEB, 1 = NVG...) goes in the H block. */
-int mpng_write(const char* filename, uint32_t largeur, uint32_t hauteur,
-               uint8_t categorie, const unsigned char* pixels,
-               size_t pixels_len, const char* comment)
+/* Write the magic number, H, C, optional P and D blocks. */
+static int write_image(const char* filename, uint32_t largeur,
+                       uint32_t hauteur, uint8_t categorie,
+                       const unsigned char* palette, size_t palette_len,
+                       const unsigned char* pixels, size_t pixels_len,
+                       const char* comment)
 {
     // "x" = exclusive create (O_CREAT | O_EXCL): fail if the path already
     // exists. That also refuses to follow a symlink, so a planted
@@ -87,9 +89,25 @@ int mpng_write(const char* filename, uint32_t largeur, uint32_t hauteur,
         }
     }
 
-    if (put_block(f, 'D', pixels, pixels_len) != 0) {
-        goto done;
+    /* Palette entries go directly before the first D block (P8C images). */
+    if (palette != NULL) {
+        if (put_block(f, 'P', palette, palette_len) != 0) {
+            goto done;
+        }
     }
+
+    /* A block length is 16 bits, so large images need several D blocks. */
+    size_t written = 0;
+    do {
+        size_t chunk = pixels_len - written;
+        if (chunk > UINT16_MAX) {
+            chunk = UINT16_MAX;
+        }
+        if (put_block(f, 'D', pixels + written, chunk) != 0) {
+            goto done;
+        }
+        written += chunk;
+    } while (written < pixels_len);
 
     rc = 0;
 
@@ -102,4 +120,26 @@ done:
         remove(filename);
     }
     return rc;
+}
+
+/* Generic writer: the category (0 = NEB, 1 = NVG...) goes in the H block. */
+int mpng_write(const char* filename, uint32_t largeur, uint32_t hauteur,
+               uint8_t categorie, const unsigned char* pixels,
+               size_t pixels_len, const char* comment)
+{
+    return write_image(filename, largeur, hauteur, categorie, NULL, 0, pixels,
+                       pixels_len, comment);
+}
+
+/* Palette writer: category 3 (P8C), with a P block before the D block. */
+int mpng_write_p8c(const char* filename, uint32_t largeur, uint32_t hauteur,
+                   const unsigned char* palette, size_t palette_len,
+                   const unsigned char* pixels, size_t pixels_len,
+                   const char* comment)
+{
+    if (palette_len == 0 || palette_len > 256 * 3 || palette_len % 3 != 0) {
+        return -1;
+    }
+    return write_image(filename, largeur, hauteur, 3, palette, palette_len,
+                       pixels, pixels_len, comment);
 }

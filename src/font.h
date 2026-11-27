@@ -24,4 +24,12 @@ int font_nvg(char letter, unsigned char* out);
  */
 int font_c24(char letter, unsigned char* out);
 
+/*
+ * Palette (P8C) version of a letter. `palette` receives 256 grey entries
+ * (256 * 3 bytes): entry i is the colour (i, i, i). `out` receives
+ * FONT_W * FONT_H palette indices, one byte per pixel.
+ * Returns 0 on success, -1 if the letter is not supported.
+ */
+int font_p8c(char letter, unsigned char* palette, unsigned char* out);
+
 #endif /* FONT_H_INCLUDED */

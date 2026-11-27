@@ -84,3 +84,31 @@ void display_c24(uint32_t largeur, uint32_t hauteur,
 }
 
 
+void display_p8c(uint32_t largeur, uint32_t hauteur,
+                 const unsigned char* pixels, size_t pixels_len,
+                 const unsigned char* palette, unsigned int palette_colors)
+{
+    if (largeur == 0) {
+        return;
+    }
+
+    for (uint32_t y = 0; y < hauteur; y++) {
+        for (uint32_t x = 0; x < largeur; x++) {
+            size_t index = (size_t) y * largeur + x;
+
+            if (index >= pixels_len || pixels[index] >= palette_colors) {
+                printf("\x1b[0m\n");            /* bad index: stop drawing */
+                return;
+            }
+
+            const unsigned char* color = palette + (size_t) pixels[index] * 3;
+
+            /* ESC[48;2;R;G;Bm = set background to the palette colour */
+            printf("\x1b[48;2;%u;%u;%um  ", color[0], color[1], color[2]);
+        }
+        /* ESC[0m = reset colours so the end of the line is not coloured */
+        printf("\x1b[0m\n");
+    }
+}
+
+

@@ -26,4 +26,15 @@ void display_nvg(uint32_t largeur, uint32_t hauteur,
 void display_c24(uint32_t largeur, uint32_t hauteur,
                  const unsigned char* pixels, size_t pixels_len);
 
+/*
+ * Display a palette (P8C) image on stdout.
+ *
+ * pixels holds one palette index per pixel (the concatenated D blocks).
+ * `palette` holds `palette_colors` entries of 3 bytes (red, green, blue).
+ * Indices must be smaller than `palette_colors`.
+ */
+void display_p8c(uint32_t largeur, uint32_t hauteur,
+                 const unsigned char* pixels, size_t pixels_len,
+                 const unsigned char* palette, unsigned int palette_colors);
+
 #endif /* DISPLAY_H */

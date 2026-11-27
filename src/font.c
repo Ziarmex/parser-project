@@ -96,3 +96,34 @@ int font_c24(char letter, unsigned char* out)
     }
     return 0;
 }
+
+/*
+ * Palette (P8C) version of a letter. `palette` receives 256 grey entries
+ * (256 * 3 bytes): entry i is (i, i, i). `out` receives FONT_W * FONT_H
+ * indices: white pixels use 255, black pixels use the same row shade as
+ * font_nvg(). Returns 0 on success, -1 if the letter is not supported.
+ */
+int font_p8c(char letter, unsigned char* palette, unsigned char* out)
+{
+    const unsigned char* rows = font_neb(letter);
+    if (rows == NULL) {
+        return -1;
+    }
+
+    for (int i = 0; i < 256; i++) {
+        palette[i * 3] = (unsigned char) i;
+        palette[i * 3 + 1] = (unsigned char) i;
+        palette[i * 3 + 2] = (unsigned char) i;
+    }
+
+    for (int y = 0; y < FONT_H; y++) {
+        unsigned char shade = (unsigned char) (y * 20);
+
+        for (int x = 0; x < FONT_W; x++) {
+            /* Leftmost pixel is the most significant bit of the row byte. */
+            int black = (rows[y] >> (7 - x)) & 1;
+            out[y * FONT_W + x] = black ? shade : 0xff;
+        }
+    }
+    return 0;
+}
