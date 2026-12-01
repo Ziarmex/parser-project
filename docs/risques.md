@@ -17,9 +17,9 @@ reproduction conservée comme matière d'oral).
 
 | # | Constat | Sévérité | Zone | Statut |
 |---|---|---|---|---|
-| F14 | Stream : allocation sur la seule foi du H, sans plafond | Important | stream | **à trancher** |
-| F15 | **Bug fonctionnel** : P8C à plusieurs blocs D rejeté en stream (casse `mandelbrot_p8c.mp`) | Bug | stream | **à trancher — priorité** |
-| F16 | Erreurs d'écriture stdout ignorées → succès mensonger | Mineur | affichage | **à trancher** |
+| F14 | Stream : allocation sur la seule foi du H, sans plafond | Important | stream | **corrigé** |
+| F15 | Bug : P8C à plusieurs blocs D rejeté en stream (cassait `mandelbrot_p8c.mp`) | Bug | stream | **corrigé** |
+| F16 | Erreurs d'écriture stdout ignorées → succès mensonger | Mineur | affichage | **corrigé** |
 | F1 | Amplification mémoire des commentaires (×6,5) | Important | parser (fichier valide) | **à trancher** |
 | F6 | `usleep` par bloc D → ~26 jours au plafond | Important | stream | **à trancher** |
 | F7 | Redraw quadratique (×1000 mesuré ; rend-puis-rejette ×43 479) | Important | stream | **à trancher** |
@@ -264,11 +264,12 @@ les plus parlantes en 30 secondes chacune :
 
 ## Décision restante (quand tu voudras trancher)
 
-- **F15 d'abord** : c'est un *bug fonctionnel* (un échantillon officiel casse
-  en mode stream), pas un danger — correctif d'une ligne + test de
-  régression. Les autres sont des dos de baleine à trancher.
-- **F1, F6, F7, F14, F16** : corriger ou documenter dans le rapport.
-  Regroupements naturels : F14 (plafond d'allocation stream) se traite avec
-  F1 ; F6+F7 se traitent ensemble (ne dormir/redessiner que pour des
-  données utiles) ; F16 est un petit durcissement de fiabilité.
+- **Corrigés** (commit 40edf79, suite 30/30) : F15 (bug P8C multi-D, test
+  `mandelbrot_p8c.mp --stream`), F14 (plafond de 64 Mio sur les pixels
+  annoncés en stream — RSS 96 Mo → 1,25 Mo pour le PoC de 20 octets),
+  F16 (échec d'écriture stdout → code d'échec, test /dev/full).
+- **F1, F6, F7, F2** : corriger ou documenter dans le rapport. Regroupements
+  naturels : F14+F1 se traitent ensemble si on plafonne aussi les
+  commentaires ; F6+F7 ensemble (ne dormir/redessiner que pour des
+  données utiles).
 - Tout le reste est déjà couvert par `decisions.md` et ce registre.
