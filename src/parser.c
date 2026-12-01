@@ -7,16 +7,25 @@
 #define BLOCK_HEAD_LEN 3 /* type (1 byte) + length lambda (2 bytes) */
 #define HEADER_LEN     9 /* H block: 4 + 4 + 1 bytes                */
 
-// Read a 16-bit / 32-bit little-endian value byte by byte. Unlike a pointer
-// cast, this is safe on unaligned addresses and gives the same result on
-// every CPU (x86_64, ARM, big-endian...).
-static uint16_t read_le16(const unsigned char* p)
+// Read a 16-bit / 32-bit integer byte by byte, in either byte order. The
+// framework does not define the endianness of the length and dimension
+// fields, so files exist in both dialects; mpng_parse() detects which one
+// the encoder used. Unlike a pointer cast, this is safe on unaligned
+// addresses and gives the same result on every CPU (x86_64, ARM...).
+static uint16_t read_u16(const unsigned char* p, int big)
 {
-    return (uint16_t) (p[0] | (p[1] << 8));
+    if (big) {
+        return (uint16_t) (((uint16_t) p[0] << 8) | (uint16_t) p[1]);
+    }
+    return (uint16_t) (p[0] | ((uint16_t) p[1] << 8));
 }
 
-static uint32_t read_le32(const unsigned char* p)
+static uint32_t read_u32(const unsigned char* p, int big)
 {
+    if (big) {
+        return ((uint32_t) p[0] << 24) | ((uint32_t) p[1] << 16)
+               | ((uint32_t) p[2] << 8) | (uint32_t) p[3];
+    }
     return (uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16)
            | ((uint32_t) p[3] << 24);
 }
@@ -44,6 +53,7 @@ void mpng_free(struct mpng* img)
     img->largeur = 0;
     img->hauteur = 0;
     img->categorie = 0;
+    img->big_endian = 0;
     img->palette_colors = 0;
     /* diag is deliberately kept: the caller reads it after a failed parse. */
 }
@@ -55,11 +65,12 @@ static char safe_block_type(unsigned char c)
     return is_printable_ascii(c) ? (char) c : '?';
 }
 
-// Single validation/measurement pass. This is the ONLY place that decides
+// Single validation/measurement pass, in one given byte order (big = 0 for
+// little-endian, 1 for big-endian). This is the ONLY place that decides
 // whether the block structure is legal; mpng_parse() afterwards only copies
 // the bytes this pass has already accepted. Everything is checked before any
 // allocation, so a malformed file can never leave a half-filled buffer behind.
-static enum mpng_status validate_and_measure(const unsigned char* buf, size_t len, struct mpng* out, size_t* pixels_total, size_t* n_comments, struct mpng_diag* diag)
+static enum mpng_status validate_and_measure(const unsigned char* buf, size_t len, int big, struct mpng* out, size_t* pixels_total, size_t* n_comments, struct mpng_diag* diag)
 {
     size_t pos = MPNG_MAGIC_LEN;
     int seen_header = 0;
@@ -89,7 +100,7 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
         }
 
         type = (char) buf[pos];
-        lambda = read_le16(buf + pos + 1);
+        lambda = read_u16(buf + pos + 1, big);
         content = buf + pos + BLOCK_HEAD_LEN;
 
         /* The block content must fit inside the file. */
@@ -113,8 +124,8 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
             }
             seen_header = 1;
             out->has_header = 1;
-            out->largeur = read_le32(content);
-            out->hauteur = read_le32(content + 4);
+            out->largeur = read_u32(content, big);
+            out->hauteur = read_u32(content + 4, big);
             out->categorie = content[8];
             break;
 
@@ -250,8 +261,11 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
                             struct mpng* out)
 {
     enum mpng_status st = MPNG_OK;
+    enum mpng_status le_st = MPNG_OK;
+    struct mpng_diag le_diag = {0};
     size_t pixels_total = 0;
     size_t n_comments = 0;
+    int big = 0;
 
     // Each block is [type:1 byte][lambda:2 bytes][content:lambda bytes].
     // The first block starts right after the 8-byte magic number.
@@ -264,11 +278,32 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
         goto cleanup;
     }
 
-    st = validate_and_measure(buf, len, out, &pixels_total, &n_comments,
-                              &out->diag);
-    if (st != MPNG_OK) {
+    // The framework does not define the byte order of the length and
+    // dimension fields, so both little- and big-endian files are legal.
+    // Try little-endian first (the dialect of the reference samples and of
+    // every x86/ARM encoder), then big-endian. Only the encoder's own
+    // dialect can pass the FULL validation; if both fail the file is
+    // corrupt and the little-endian error is reported. A file valid under
+    // both readings (palindromic fields) decodes identically either way.
+    for (;;) {
+        st = validate_and_measure(buf, len, big, out, &pixels_total,
+                                  &n_comments, &out->diag);
+        if (st == MPNG_OK) {
+            break;
+        }
+        if (big == 0) {
+            le_st = st;
+            le_diag = out->diag;
+            big = 1;
+            // out holds no allocated pointer yet: resetting it is safe.
+            memset(out, 0, sizeof(*out));
+            continue;
+        }
+        st = le_st;
+        out->diag = le_diag;
         goto cleanup;
     }
+    out->big_endian = big;
 
     // No D data (or no C block) keeps the pointer NULL with a length of 0.
     if (pixels_total > 0) {
@@ -291,7 +326,7 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
     while (offset + BLOCK_HEAD_LEN <= len) {
         const unsigned char* block = buf + offset;
         char type = (char) block[0];
-        uint16_t lambda = read_le16(block + 1);
+        uint16_t lambda = read_u16(block + 1, big);
         const unsigned char* content = block + BLOCK_HEAD_LEN;
 
         // The block must fit inside the buffer, otherwise we would read
@@ -309,8 +344,8 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
                 goto cleanup;
             }
             out->has_header = 1;
-            out->largeur = read_le32(content);
-            out->hauteur = read_le32(content + 4);
+            out->largeur = read_u32(content, big);
+            out->hauteur = read_u32(content + 4, big);
             out->categorie = content[8];
         } else if (type == 'C') {
             // The spec says a C block holds printable characters. Enforce

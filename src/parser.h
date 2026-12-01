@@ -64,6 +64,8 @@ struct mpng {
     uint32_t largeur;   /* width,  from the H block            */
     uint32_t hauteur;   /* height, from the H block            */
     uint8_t categorie;  /* enum mpng_category value            */
+    int big_endian;     /* byte order of the length/dimension
+                           fields: 0 = little, 1 = big (detected) */
 
     struct mpng_comment* comments; /* every C block, in file order */
     size_t n_comments;
