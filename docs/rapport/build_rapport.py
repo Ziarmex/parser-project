@@ -382,15 +382,15 @@ les options strictes.</p>
 
 <h2 id="repro">6. Vérification et reproductibilité</h2>
 
-<p>Une suite de régression s'exécute par <b>make test</b> : trente
-vérifications couvrant chaque échantillon du corpus, l'identité de sortie
-entre les deux ordres d'octets, les aller-retours de génération, les
-rejets attendus, le mode progressif (y compris l'image à palette
-multi-blocs), le polyglotte et l'assainissement des messages. Chaque
-correctif de l'audit est couvert par un test qui l'a vu échouer avant
-d'être corrigé. Des fixtures dédiées versionnées documentent les cas
-limites : fichier big-endian, polyglotte, image dégénérée, bloc non
-imprimable.</p>
+<p>Une suite de régression s'exécute par <b>make test</b> : elle couvre
+chaque échantillon du corpus, l'identité de sortie entre les deux ordres
+d'octets, les 104 aller-retours de génération A–Z dans les quatre
+catégories, la redéfinition de palette, les cas d'erreur générés, le mode
+progressif (y compris l'image à palette multi-blocs), le polyglotte et
+l'assainissement des messages. Chaque correctif de l'audit est couvert par
+un test qui l'a vu échouer avant d'être corrigé. Des fixtures dédiées
+versionnées documentent les cas limites : fichier big-endian, polyglotte,
+image dégénérée, bloc non imprimable, et la palette P8C multi-blocs.</p>
 
 <p>La méthodologie de développement elle-même était itérative et prouvée :
 chaque fonctionnalité écrite après son test, chaque revue indépendante

@@ -378,9 +378,12 @@ acceptée par point ambigu, tout écart est explicite.
 
 ## Vérification
 
-- `make test` → suite de régression : échantillons lisibles, sortie identique
-  LE/BE, allers-retours de génération, rejets, mode stream. (Le nombre de
-  tests suit le contenu de `data/` : aucun compte n'est codé en dur ici.)
+- `make test` → construit puis exécute la suite : échantillons lisibles,
+  sortie identique LE/BE, 104 allers-retours A–Z (NEB/NVG/C24/P8C),
+  redéfinition de palette (`--set`), cas d'erreur générés (16 codes
+  atteignables), rejets, mode stream. (Le nombre total de tests suit le
+  contenu de `data/` et les cas générés : aucun compte n'est codé en dur
+  ici.)
 - Fixtures dédiées : `A_be.mp` (détection), `comment_before_header.mp`
   (asymétrie fichier/stream), `degenerate_0x0.mp` (cas dégénéré),
   `polyglot_le_be.mp` (fichier satisfaisant les deux dialectes : la priorité

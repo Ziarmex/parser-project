@@ -17,7 +17,11 @@ docs/rapport/__pycache__/
 
 # Working aids not part of the submission
 docs/diagrammes.html
-data/mandelbrot_*.mp
+
+# Generated demo images (data/mandelbrot_p8c.mp is a tracked test fixture)
+data/mandelbrot_c24.mp
+data/mandelbrot_nvg.mp
+data/mandelbrot_stream.mp
 
 # Generated PDF documents
 *.pdf

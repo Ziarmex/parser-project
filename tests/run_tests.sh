@@ -127,5 +127,156 @@ else
     ok "échec stdout → code d'échec"
 fi
 
+# 13) Cas d'erreur du parser : chaque code atteignable a son message.
+mkdir -p "$TMP/cases"
+if ! bash "$ROOT/tests/gen_error_cases.sh" "$TMP/cases" >"$TMP/error_cases.tsv"; then
+    ko "génération des cas d'erreur"
+else
+    while IFS=$'\t' read -r name expected; do
+        if "$BIN" "$TMP/cases/$name.mp" >/dev/null 2>"$TMP/err"; then
+            ko "$name devrait être rejeté"
+        elif grep -Fq -- "$expected" "$TMP/err"; then
+            ok "$name rejeté ($expected)"
+        else
+            ko "$name : message inattendu ($(tr '\n' ' ' <"$TMP/err"))"
+        fi
+    done <"$TMP/error_cases.tsv"
+fi
+
+# 14) Q12 : redéfinition de palette à l'exécution.
+"$BIN" "$ROOT/data/french-palette.mp" >"$TMP/palette.base" 2>&1
+if "$BIN" "$ROOT/data/french-palette.mp" --set 0=1,2,3 >"$TMP/palette.set" 2>&1 \
+    && grep -Fq $'\x1b[48;2;1;2;3m' "$TMP/palette.set" \
+    && ! cmp -s "$TMP/palette.base" "$TMP/palette.set"; then
+    ok "--set remplace une couleur"
+else
+    ko "--set remplace une couleur"
+fi
+
+if "$BIN" "$ROOT/data/french-palette.mp" --set 3=1,2,3 >/dev/null 2>"$TMP/err"; then
+    ko "--set doit refuser un indice hors palette"
+elif grep -Fq -- "Colour 3 is not in the palette" "$TMP/err"; then
+    ok "--set refuse un indice hors palette"
+else
+    ko "--set : message inattendu pour un indice hors palette"
+fi
+
+if "$BIN" "$ROOT/data/A.mp" --set 0=1,2,3 >/dev/null 2>"$TMP/err"; then
+    ko "--set doit refuser une image non P8C"
+elif grep -Fq -- "not in the palette" "$TMP/err"; then
+    ok "--set refuse une image non P8C"
+else
+    ko "--set : message inattendu pour une image non P8C"
+fi
+
+if "$BIN" "$ROOT/data/A.mp" --set 0=1,2 >/dev/null 2>"$TMP/err"; then
+    ko "--set doit refuser une syntaxe invalide"
+elif grep -Fq -- "Invalid palette override" "$TMP/err"; then
+    ok "--set refuse une syntaxe invalide"
+else
+    ko "--set : message inattendu pour une syntaxe invalide"
+fi
+
+if "$BIN" "$ROOT/data/french-palette.mp" --set 0=1,2,3 --set 0=4,5,6 \
+    >"$TMP/palette.last" 2>&1 \
+    && grep -Fq $'\x1b[48;2;4;5;6m' "$TMP/palette.last" \
+    && ! grep -Fq $'\x1b[48;2;1;2;3m' "$TMP/palette.last"; then
+    ok "--set : la dernière redéfinition gagne"
+else
+    ko "--set : la dernière redéfinition ne gagne pas"
+fi
+
+# 15) Q4/Q6 : rendu exact de l'échantillon A.mp (en-tête et pixels).
+"$BIN" "$ROOT/data/A.mp" >"$TMP/a.out" 2>&1
+cat >"$TMP/a.header.exp" <<'EOF'
+Largeur = 8
+Hauteur = 10
+Catégorie de pixel = 0
+Commentaires = La lettre A
+EOF
+sed -n '1,4p' "$TMP/a.out" >"$TMP/a.header.act"
+if diff -q "$TMP/a.header.exp" "$TMP/a.header.act" >/dev/null; then
+    ok "A.mp en-tête et commentaire exacts"
+else
+    ko "A.mp en-tête ou commentaire incorrect"
+fi
+
+sed -n '5,14p' "$TMP/a.out" | cat -A >"$TMP/a.glyph.act"
+cat >"$TMP/a.glyph.exp" <<'EOF'
+  XXXX  $
+ X    X $
+X      X$
+X      X$
+X      X$
+XXXXXXXX$
+X      X$
+X      X$
+X      X$
+X      X$
+EOF
+if diff -q "$TMP/a.glyph.exp" "$TMP/a.glyph.act" >/dev/null; then
+    ok "A.mp pixels exacts"
+else
+    ko "A.mp pixels incorrects"
+fi
+
+mkdir -p "$TMP/mpfy_a"
+if (cd "$TMP/mpfy_a" && "$BIN" --mpfy A) >/dev/null 2>&1 \
+    && "$BIN" "$TMP/mpfy_a/A.mp" >"$TMP/mpfy_a.out" 2>&1 \
+    && diff -q "$TMP/a.out" "$TMP/mpfy_a.out" >/dev/null; then
+    ok "--mpfy A reproduit exactement data/A.mp"
+else
+    ko "--mpfy A diffère de data/A.mp"
+fi
+
+# 16) 104 allers-retours : 26 lettres × 4 catégories.
+modes=("" "--nvg" "--c24" "--p8c")
+suffixes=("" "_nvg" "_c24" "_p8c")
+categories=(0 1 2 3)
+rt_ok=0
+rt_bad=""
+for letter in {A..Z}; do
+    for i in 0 1 2 3; do
+        mode=${modes[$i]}
+        suffix=${suffixes[$i]}
+        category=${categories[$i]}
+        rm -f "$TMP/$letter$suffix.mp"
+        if [ -n "$mode" ]; then
+            (cd "$TMP" && "$BIN" --mpfy "$letter" "$mode") >/dev/null 2>&1
+        else
+            (cd "$TMP" && "$BIN" --mpfy "$letter") >/dev/null 2>&1
+        fi
+        if (cd "$TMP" && "$BIN" "$letter$suffix.mp") >"$TMP/rt.out" 2>&1 \
+            && grep -Fq "Largeur = 8" "$TMP/rt.out" \
+            && grep -Fq "Hauteur = 10" "$TMP/rt.out" \
+            && grep -Fq "Catégorie de pixel = $category" "$TMP/rt.out" \
+            && grep -Fq "Commentaires = La lettre $letter" "$TMP/rt.out"; then
+            rt_ok=$((rt_ok + 1))
+        else
+            rt_bad="$rt_bad $letter${mode:+:$mode}"
+        fi
+    done
+done
+if [ "$rt_ok" -eq 104 ]; then
+    ok "104 allers-retours A-Z en NEB/NVG/C24/P8C"
+else
+    ko "allers-retours A-Z : $rt_ok/104 ($rt_bad)"
+fi
+
+# 17) --mpfy refuse d'écraser un fichier existant (création exclusive).
+mkdir -p "$TMP/overwrite"
+if (cd "$TMP/overwrite" && "$BIN" --mpfy O) >/dev/null 2>&1; then
+    cp "$TMP/overwrite/O.mp" "$TMP/overwrite/O.before"
+    if (cd "$TMP/overwrite" && "$BIN" --mpfy O) >/dev/null 2>&1; then
+        ko "--mpfy devrait refuser d'écraser O.mp"
+    elif cmp -s "$TMP/overwrite/O.mp" "$TMP/overwrite/O.before"; then
+        ok "--mpfy refuse d'écraser un fichier existant"
+    else
+        ko "--mpfy a modifié le fichier malgré l'échec"
+    fi
+else
+    ko "--mpfy n'a pas créé O.mp"
+fi
+
 echo "$pass tests OK, $fail échec(s)"
 [ "$fail" -eq 0 ]
