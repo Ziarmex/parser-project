@@ -19,7 +19,7 @@ niveaux :
 | Niveau | Autorité | Exemples |
 |---|---|---|
 | **1 — Imposé par le texte** | Le sujet énonce explicitement la règle. | polarité NEB (1 = noir), catégories 0–3, structure type/λ/contenu, magic « Mini-PNG », P directement avant le premier D, n ∈ [1, 256], ordre des canaux des pixels C24 (« RVB »). |
-| **2 — Détecté** | Le framework ne définit rien, mais le fichier porte l'information nécessaire : le programme identifie seul le cas et la sortie reste figée. | **endianness** (λ, largeur, hauteur) : LE essayé d'abord, BE ensuite ; un seul dialecte peut valider (voir A.1). |
+| **2 — Détecté** | Le framework ne définit rien, mais le fichier porte l'information nécessaire : le programme identifie seul le cas et la sortie reste figée. | **endianness** (λ, largeur, hauteur) : LE essayé d'abord, BE ensuite ; priorité LE → détection déterministe (voir A.1). |
 | **3 — Décision héritée ou argumentée** | Ni le texte ni le fichier ne peuvent trancher ; toute décision est défendable si elle est **auto-cohérente** (writer et parser symétriques) et **documentée** ici. | ordre des bits (héritage PNG), bourrage des lignes (argument §2.4), conventions d'affichage, CLI, politique de sécurité. |
 
 ### Principe directeur
@@ -63,11 +63,19 @@ mais jamais dans quel ordre.
   fichier est corrompu et l'erreur du dialecte LE est rapportée. Le mode
   stream décide au premier bloc (le H, obligatoirement en premier — voir
   B.1). Le writer reste en LE : le round-trip est garanti par la détection.
-- **Propriété forte (découverte pendant l'implémentation) :** au plus *un*
-  dialecte peut valider un fichier donné. Le λ du bloc H doit valoir
-  exactement 9, ce qui épingle les octets de façon unique (`09 00` en LE,
-  `00 09` en BE ; une écriture « palindromique » `09 09` se lit 2313 dans les
-  deux). La détection est donc déterministe, sans départage arbitraire.
+- **Propriété réelle (corrigée après relecture indépendante) :** le λ du
+  bloc H doit valoir exactement 9, ce qui rend **chaque bloc H
+  individuellement** dialecte-unique (`09 00` en LE, `00 09` en BE ; une
+  écriture « palindromique » `09 09` se lit 2313 dans les deux). Ce
+  raisonnement **ne s'étend pas au fichier entier** : deux dialectes lisent
+  des λ différents et avancent donc à des vitesses différentes — un fichier
+  construit à la main peut satisfaire *les deux parcours complets* avec des
+  images différentes (fixture `data/polyglot_le_be.mp`, 279 octets :
+  « Hauteur = 253 » en LE, « Hauteur = 256 » en BE — prouvé par compilation
+  inversée jetable). La règle de **priorité LE d'abord** rend la détection
+  déterministe en toute circonstance : aucun départage arbitraire, et un tel
+  « polyglotte » relève de la construction délibérée, pas d'un encodeur
+  réel.
 - **Preuve :** `data/A_be.mp` (A.mp ré-encodé en BE) produit exactement la
   même sortie que `data/A.mp` — vérifié par diff dans la suite de régression
   (`make test`).
@@ -343,7 +351,7 @@ acceptée par point ambigu, tout écart est explicite.
 
 | # | Ambiguïté | Niveau | Décision | Fondement |
 |---|---|---|---|---|
-| A.1 | Endianness des champs | **2 — détecté** | LE essayé, BE ensuite ; un seul dialecte peut valider | λ du H = 9 épingle les octets ; preuve A_be.mp |
+| A.1 | Endianness des champs | **2 — détecté** | LE essayé, BE ensuite ; priorité LE = déterminisme | λ du H = 9 rend chaque H dialecte-unique ; polyglotte documenté ; preuve A_be.mp |
 | A.2 | Ordre des bits NEB | 3 — hérité | MSB en premier | PNG/RFC 2083 (cité par le sujet §1.1) ; indétectable |
 | A.3 | Bourrage des lignes NEB | 3 — argumenté | flux continu | §2.4 « concaténés » ; indécidable sur tout le corpus |
 | A.4 | Canaux C24 / palette | 1 / 3 | RVB / RVB par cohérence interne | texte énumère RVB (pixels) ; palette : double héritage |
@@ -368,10 +376,13 @@ acceptée par point ambigu, tout écart est explicite.
 
 ## Vérification
 
-- `make test` → suite de régression (23 tests) : samples, sortie identique
-  LE/BE, round-trips, rejets, stream.
+- `make test` → suite de régression : échantillons lisibles, sortie identique
+  LE/BE, allers-retours de génération, rejets, mode stream. (Le nombre de
+  tests suit le contenu de `data/` : aucun compte n'est codé en dur ici.)
 - Fixtures dédiées : `A_be.mp` (détection), `comment_before_header.mp`
-  (asymétrie fichier/stream), `degenerate_0x0.mp` (cas dégénéré).
+  (asymétrie fichier/stream), `degenerate_0x0.mp` (cas dégénéré),
+  `polyglot_le_be.mp` (fichier satisfaisant les deux dialectes : la priorité
+  LE tranche), `esc_block_stream.mp` (assainissement des messages d'erreur).
 
 ## Phrase clé pour l'oral
 
@@ -384,8 +395,11 @@ Trois points à mettre en avant pendant la soutenance :
 
 1. **B.6** — la contradiction du sujet sur la catégorie 2 : preuve d'une
    lecture critique du standard.
-2. **A.1** — la détection d'endianness et sa propriété forte : le λ du H
-   épingle le dialecte de façon unique, la détection est déterministe ; le
-   mode stream montre pourquoi un flux doit exiger le H en premier.
+2. **A.1** — la détection d'endianness et sa propriété réelle : le λ du H
+   rend chaque bloc H dialecte-unique ; un fichier « polyglotte » construit
+   à la main peut pourtant satisfaire les deux parcours — la priorité LE
+   rend la détection déterministe, et le polyglotte documenté
+   (`data/polyglot_le_be.mp`) montre que la limite a été trouvée et maîtrisée ;
+   le mode stream montre pourquoi un flux doit exiger le H en premier.
 3. **B.10/B.11** — les ambiguïtés découvertes à la relecture (accents,
    frontières de blocs) : preuve que l'analyse a été menée jusqu'au bout.

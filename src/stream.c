@@ -135,7 +135,8 @@ int stream_display(FILE* in)
         }
 
         if (lambda > 0 && fread(content, 1, lambda, in) != lambda) {
-            fprintf(stderr, "Truncated block '%c'\n", type);
+            fprintf(stderr, "Truncated block '%c'\n",
+                    safe_block_type((unsigned char) type));
             free(content);
             goto done;
         }

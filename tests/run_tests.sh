@@ -14,22 +14,26 @@ ko() { fail=$((fail + 1)); echo "FAIL - $1"; }
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# 1) Chaque sample doit être lisible, sauf L_bad.mp qui doit être rejeté.
+# 1) Chaque sample doit être lisible, sauf les fichiers volontairement
+#    invalides, qui doivent être rejetés.
 for f in "$ROOT"/data/*.mp; do
     name="$(basename "$f")"
-    if [ "$name" = "L_bad.mp" ]; then
+    case "$name" in
+    L_bad.mp|esc_block_stream.mp)
         if "$BIN" "$f" >/dev/null 2>&1; then
-            ko "L_bad.mp doit être rejeté"
+            ko "$name doit être rejeté"
         else
-            ok "L_bad.mp rejeté"
+            ok "$name rejeté"
         fi
-    else
+        ;;
+    *)
         if "$BIN" "$f" >/dev/null 2>&1; then
             ok "$name lisible"
         else
             ko "$name illisible"
         fi
-    fi
+        ;;
+    esac
 done
 
 # 2) Détection d'endianness : A.mp et A_be.mp produisent la même sortie.
@@ -84,6 +88,21 @@ if "$BIN" "$ROOT/data/comment_before_header.mp" >/dev/null 2>&1; then
     ok "parser fichier accepte C-avant-H"
 else
     ko "parser fichier devrait accepter C-avant-H"
+fi
+
+# 8) Polyglotte LE/BE : la priorité LE rend la détection déterministe.
+if "$BIN" "$ROOT/data/polyglot_le_be.mp" 2>/dev/null | grep -q "Hauteur = 253"; then
+    ok "polyglotte lu en LE (priorité déterministe)"
+else
+    ko "polyglotte devrait être lu en LE"
+fi
+
+# 9) Un type de bloc non imprimable est assaini dans les messages d'erreur.
+"$BIN" --stream "$ROOT/data/esc_block_stream.mp" 2>"$TMP/err" >/dev/null
+if grep -q $'\x1b' "$TMP/err"; then
+    ko "octet ESC brut dans le message d'erreur"
+else
+    ok "message d'erreur assaini (pas d'octet ESC)"
 fi
 
 echo "$pass tests OK, $fail échec(s)"

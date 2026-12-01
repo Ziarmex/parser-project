@@ -156,19 +156,32 @@ ferait rien de faux : le cadre le permet.</p>
 (le dialecte des échantillons du cours et de toute machine x86 ou ARM).
 Si la <i>validation structurelle complète</i> échoue, il recommence en
 gros-boutiste. Si les deux échouent, le fichier est corrompu et l'erreur
-du dialecte petit-boutiste est rapportée. Un seul des deux dialectes peut
-passer la validation complète — la preuve suivante — donc la détection est
-déterministe.</p>
+du dialecte petit-boutiste est rapportée. La priorité au petit-boutisme
+rend la détection déterministe en toute circonstance.</p>
 
-<h3>4.3 Une propriété forte, découverte pendant l'implémentation</h3>
+<h3>4.3 Ce que la longueur du H épingle vraiment — et sa limite</h3>
 
-<p>Le λ du bloc H doit valoir <b>exactement 9</b>. Cette seule contrainte
-épingle les octets de façon unique : <span class="bytes">09 00</span> en
-petit-boutiste, <span class="bytes">00 09</span> en gros-boutiste — et une
-écriture « symétrique » <span class="bytes">09 09</span> se lit 2313 dans
-les deux ordres, jamais 9. <b>Au plus un dialecte peut donc valider un
-fichier donné</b> : aucun départage arbitraire n'est nécessaire, la
-détection ne peut pas se tromper.</p>
+<p>Le λ du bloc H doit valoir <b>exactement 9</b> : cette contrainte rend
+<b>chaque bloc H individuellement</b> dialecte-unique —
+<span class="bytes">09 00</span> en petit-boutiste,
+<span class="bytes">00 09</span> en gros-boutiste, et une écriture
+« symétrique » <span class="bytes">09 09</span> se lit 2313 dans les deux
+ordres, jamais 9.</p>
+
+<p>Ce raisonnement ne s'étend <b>pas</b> au fichier entier : deux dialectes
+lisent des longueurs différentes et avancent donc à des vitesses
+différentes ; chacun peut partitionner la même suite d'octets à sa façon
+et trouver <b>son propre</b> en-tête. Un fichier de 279 octets construit à
+la main le démontre : lu en petit-boutiste c'est une image 8×253, lu en
+gros-boutiste une image 8×256 — les deux lectures valident intégralement.
+Un tel « polyglotte » relève de la construction délibérée, pas d'un
+encodeur réel.</p>
+
+<p>La détection reste pourtant <b>déterministe</b> : le petit-boutisme est
+essayé en premier et la validation complète est exigée pour chaque dialecte.
+Il n'existe aucun départage arbitraire — une règle de priorité explicite
+tranche, et un fichier ambigu relève de la malveillance documentée, pas de
+l'incertitude du programme.</p>
 
 <h3>4.4 La preuve par l'exemple</h3>
 
@@ -419,8 +432,10 @@ candidat.</li>
 <table>
 <tr><th>Ambiguïté</th><th>Niveau</th><th>Décision</th><th>Fondement</th></tr>
 <tr><td>Endianness des champs numériques</td><td><b>Détecté</b></td>
-<td>Petit-boutiste essayé, gros-boutiste ensuite</td>
-<td>Le λ du H = 9 épingle le dialecte ; un seul peut valider</td></tr>
+<td>Petit-boutiste essayé, gros-boutiste ensuite ; priorité au
+petit-boutisme</td>
+<td>λ du H = 9 rend chaque H dialecte-unique ; polyglotte construit
+documenté ; détection déterministe</td></tr>
 <tr><td>Ordre des bits noir et blanc</td><td>Hérité</td>
 <td>Poids fort d'abord</td><td>PNG / RFC 2083, cité par le sujet ;
 indétectable</td></tr>
@@ -482,10 +497,11 @@ soutenance :</p>
 <li><b>La contradiction du sujet lui-même</b> sur la catégorie de la
 palette : la preuve que le standard a été lu de façon critique, pas
 seulement implémenté.</li>
-<li><b>La détection du boutisme et sa propriété forte</b> : la longueur du
-bloc d'en-tête doit valoir exactement 9, ce qui rend la détection
-déterministe — et le mode flux montre pourquoi un flux doit exiger
-l'en-tête en premier.</li>
+<li><b>La détection du boutisme et sa limite maîtrisée</b> : la longueur du
+bloc d'en-tête rend chaque en-tête dialecte-unique ; un fichier
+« polyglotte » construit à la main peut pourtant satisfaire les deux
+lectures — la priorité au petit-boutisme rend la détection déterministe, et
+le polyglotte documenté prouve que la limite a été trouvée et domptée.</li>
 <li><b>Les ambiguïtés découvertes à la relecture</b> — les accents
 impossibles dans les commentaires, les blocs qui coupent un pixel : la
 preuve que l'analyse a été menée jusqu'au bout.</li>

@@ -281,10 +281,11 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
     // The framework does not define the byte order of the length and
     // dimension fields, so both little- and big-endian files are legal.
     // Try little-endian first (the dialect of the reference samples and of
-    // every x86/ARM encoder), then big-endian. Only the encoder's own
-    // dialect can pass the FULL validation; if both fail the file is
-    // corrupt and the little-endian error is reported. A file valid under
-    // both readings (palindromic fields) decodes identically either way.
+    // every x86/ARM encoder), then big-endian; if both fail the file is
+    // corrupt and the little-endian error is reported. Each individual H
+    // block is dialect-unique (its lambda must read exactly 9), but a
+    // hand-crafted file can still satisfy both whole-file walks -- the
+    // little-endian priority rule keeps the detection deterministic.
     for (;;) {
         st = validate_and_measure(buf, len, big, out, &pixels_total,
                                   &n_comments, &out->diag);
