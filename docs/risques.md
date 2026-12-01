@@ -2,9 +2,10 @@
 
 **Méthode :** chaque constat ci-dessous a été **reproduit réellement** contre le
 programme compilé (pas de raisonnement théorique seul) : charges générées par
-script, sorties mesurées, temps et mémoire chronométrés. Ce document est le
-journal des dangers — à relire avant l'oral, et à parcourir avant de décider
-d'un éventuel correctif.
+script, sorties mesurées, temps et mémoire chronométrés. Deux passes
+indépendantes : la mienne (F1–F13), puis une analyse externe menée *en aveugle*
+(sans accès à ce registre ni à `docs/decisions.md`) — ses constats vérifiés
+ici un par un avant d'être retenus (F14–F16), son faux positif documenté.
 
 **Usage prévu :** chaque constat porte un statut — *à trancher* (fixer ou
 documenter dans le rapport) ou *documenté* (déjà couvert par `decisions.md`,
@@ -16,9 +17,12 @@ reproduction conservée comme matière d'oral).
 
 | # | Constat | Sévérité | Zone | Statut |
 |---|---|---|---|---|
+| F14 | Stream : allocation sur la seule foi du H, sans plafond | Important | stream | **à trancher** |
+| F15 | **Bug fonctionnel** : P8C à plusieurs blocs D rejeté en stream (casse `mandelbrot_p8c.mp`) | Bug | stream | **à trancher — priorité** |
+| F16 | Erreurs d'écriture stdout ignorées → succès mensonger | Mineur | affichage | **à trancher** |
 | F1 | Amplification mémoire des commentaires (×6,5) | Important | parser (fichier valide) | **à trancher** |
 | F6 | `usleep` par bloc D → ~26 jours au plafond | Important | stream | **à trancher** |
-| F7 | Redraw quadratique (×1000 mesuré) | Important | stream | **à trancher** |
+| F7 | Redraw quadratique (×1000 mesuré ; rend-puis-rejette ×43 479) | Important | stream | **à trancher** |
 | F2 | Amplification de sortie : 22 M lignes de commentaires | Modéré | affichage | documenté |
 | F8 | Ctrl-C pendant `--mpfy` → fichier partiel orphelin | Modéré | writer | documenté |
 | F3 | Flux sans fin (le serveur n'envoie jamais la fin) | Assumé | stream | documenté |
@@ -75,8 +79,82 @@ Chaque bloc D redessine TOUTE l'image : coût = `nb_blocs × pixels`.
   (×1000), en plus des 5 s de sommeil.
 - **Extrapolé :** au plafond avec des blocs fins, la sortie monte en
   téraoctets — F6 et F7 se combinent.
+- **Nuance (passe externe, vérifiée) :** `draw()` reçoit `pixels_len` (la
+  taille FINALE annoncée par le H), pas `received` — le programme rend donc
+  aussi les pixels *jamais reçus* (remplissage), et la vérification de
+  quantité n'a lieu qu'à la fin du flux, *après* le rendu. Un fichier
+  **invalide** de 23 octets (H 1 000 000×1 + D vide) produit
+  **1 000 008 octets** de sortie (×43 479) avant d'être rejeté.
 - **Mitigation :** ne redessiner que si des données non vides sont arrivées ;
-  débounce.
+  débounce ; dessiner uniquement les lignes réellement complètes ; déplacer
+  autant de contrôles que possible avant le premier rendu.
+
+---
+
+## Constats de la passe externe (vérifiés avant intégration)
+
+### F14 — Stream : allocation sur la seule foi du H, sans plafond [Important]
+
+Après le seul bloc H, le mode stream calcule la taille finale et alloue
+immédiatement — sans équivalent du cap 64 Mo du mode fichier. La seule
+limite est SIZE_MAX.
+
+- **Mesuré :** 20 octets d'entrée (H déclarant 10 000×10 000 NVG = 100 Mo)
+  → **RSS ~96 Mo** avant même le premier bloc D.
+- **Mécanisme :** avec l'overcommit mémoire, `malloc` réussit et le
+  `memset` qui suit *matérialise* réellement la mémoire → pression mémoire
+  jusqu'à l'OOM killer possible avec un fichier minuscule.
+- **Contraste :** le mode fichier valide quantité et structure AVANT
+  d'allouer, et son cap 64 Mo est effectif (vérifié : 67 108 865 octets →
+  rejet « file too large »).
+- **Mitigations :** un plafond commun `MPNG_MAX_PIXEL_BYTES` vérifié avant
+  tout `malloc` ; éventuellement un plafond sur `largeur × hauteur` ; ou
+  une allocation progressive par lignes reçues.
+
+### F15 — Bug fonctionnel : P8C à plusieurs blocs D rejeté en stream [Bug, priorité]
+
+Le format exige P « directement avant le premier D » ; or le stream applique
+le contrôle `last_type != 'P'` à **chaque** bloc D — après le premier, le
+dernier type vu est forcément 'D', donc **le deuxième bloc D d'une image
+P8C est toujours rejeté**.
+
+- **Preuve avec notre propre échantillon :**
+  `./bin/main data/mandelbrot_p8c.mp` → exit 0 (fichier) ;
+  `./bin/main --stream data/mandelbrot_p8c.mp` → « P block must directly
+  precede the first D block », exit 1.
+- **Portée :** toute image P8C de plus de 65 535 octets de pixels (plus d'un
+  bloc D) — le parseur fichier, lui, l'accepte. Découvert par la passe
+  externe ; présent depuis l'origine du mode stream.
+- **Correctif (une ligne) :** appliquer le contrôle de placement uniquement
+  au premier bloc D (`&& !seen_data`), puis ajouter
+  `mandelbrot_p8c.mp --stream` à la suite de régression.
+
+### F16 — Erreurs d'écriture stdout ignorées → succès mensonger [Mineur]
+
+Les fonctions d'affichage ne retournent aucun statut ; `printf`,
+`putchar`, `fflush` ne sont jamais contrôlés ; `main` fixe le succès
+immédiatement après l'affichage.
+
+- **Mesuré :** `./bin/main data/A.mp >/dev/full` (écritures impossibles,
+  ENOSPC) → **exit 0** dans les deux modes, sans aucun message.
+- **Impact :** un script ou une chaîne de traitement qui se fie au code de
+  retour croit l'image écrite alors qu'elle ne l'est pas.
+- **Mitigation :** contrôler `fflush(stdout)` et `ferror(stdout)` avant de
+  rendre le succès ; propager jusqu'à `main` ; test de régression avec
+  `/dev/full`.
+
+### Validation externe — nuls et faux positif
+
+- **Nuls confirmés :** ~4 900 exécutions sous ASan/UBSan (fuzzing fichier et
+  flux, détection de fuites) sans aucune erreur ; `gcc -fanalyzer` sans
+  diagnostic ; injection terminal, dépassements arithmétiques et structure
+  de blocs : tous rejetés proprement. Ces nuls recoupent indépendamment le
+  tableau des défenses prouvées ci-dessous.
+- **Faux positif documenté :** l'analyse externe a signalé un « mauvais
+  chemin `bin_be.mp` » dans `tests/run_tests.sh` — vérifié faux : la ligne
+  41 référence bien `data/A_be.mp`, le test est correct. Rétention de la
+  trace pour mémoire : même une analyse rigoureuse peut halluciner un
+  détail ; d'où la règle « vérifier chaque constat avant de l'accepter ».
 
 ---
 
@@ -186,8 +264,11 @@ les plus parlantes en 30 secondes chacune :
 
 ## Décision restante (quand tu voudras trancher)
 
-- **F1, F6, F7** : corriger (quelques lignes chacun, cycle TDD) ou documenter
-  dans le rapport. Tout le reste est déjà couvert par `decisions.md` et ce
-  registre.
-- Si correction : F6+F7 ensemble (ne dormir/redessiner que pour des données
-  utiles), F1 par cap (a) ou structure compacte (b).
+- **F15 d'abord** : c'est un *bug fonctionnel* (un échantillon officiel casse
+  en mode stream), pas un danger — correctif d'une ligne + test de
+  régression. Les autres sont des dos de baleine à trancher.
+- **F1, F6, F7, F14, F16** : corriger ou documenter dans le rapport.
+  Regroupements naturels : F14 (plafond d'allocation stream) se traite avec
+  F1 ; F6+F7 se traitent ensemble (ne dormir/redessiner que pour des
+  données utiles) ; F16 est un petit durcissement de fiabilité.
+- Tout le reste est déjà couvert par `decisions.md` et ce registre.
