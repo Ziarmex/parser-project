@@ -15,5 +15,9 @@ docs/book/__pycache__/
 # Generated report files
 docs/rapport/__pycache__/
 
+# Working aids not part of the submission
+docs/diagrammes.html
+data/mandelbrot_*.mp
+
 # Generated PDF documents
 *.pdf

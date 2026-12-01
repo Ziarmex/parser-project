@@ -251,9 +251,7 @@ mit Git réguliers et poussez (push) votre travail dans votre dépôt Git sur la
 fin de séance. Le travail en dehors des heures de cours est requis.
 N’oubliez pas de lire le manuel pour les fonctions C inconnues. Vous avez le droit
 de vous entraidez, mais la production doit rester un travail personnel. Méfiez-vous
-des forums. L’usage des LLMs est proscrit, veuillez solliciter les intervenants, qui
-peuvent vous aider. Le constat d’usage de LLMs sera considérer comme un refus
-définitif de l’aide des intervenants.
+des forums.
 3.1 Lire un fichier Mini-PNG
 Rappel : l’introduction de ce sujet comporte des indications sur la manière dont
 votre programme doit se comporter. Merci de les lire, de les analyser et de les relire !
