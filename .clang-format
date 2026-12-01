@@ -1,0 +1,15 @@
+# Style du projet Mini-PNG — utilisé par `clang-format` (exigé par le sujet).
+# Reflète le style rédige à la main des sources ; vérifié par :
+#   clang-format --dry-run --Werror src/*.c src/*.h
+---
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 80
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AlignConsecutiveMacros: Consecutive
+AlignTrailingComments: true
+SpaceAfterCStyleCast: false
+IndentCaseLabels: false
+UseTab: Never

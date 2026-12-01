@@ -12,37 +12,35 @@
 // fields, so files exist in both dialects; mpng_parse() detects which one
 // the encoder used. Unlike a pointer cast, this is safe on unaligned
 // addresses and gives the same result on every CPU (x86_64, ARM...).
-static uint16_t read_u16(const unsigned char* p, int big)
-{
+static uint16_t read_u16(const unsigned char* p, int big) {
     if (big) {
-        return (uint16_t) (((uint16_t) p[0] << 8) | (uint16_t) p[1]);
+        return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
     }
-    return (uint16_t) (p[0] | ((uint16_t) p[1] << 8));
+    return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
 }
 
-static uint32_t read_u32(const unsigned char* p, int big)
-{
+static uint32_t read_u32(const unsigned char* p, int big) {
     if (big) {
-        return ((uint32_t) p[0] << 24) | ((uint32_t) p[1] << 16)
-               | ((uint32_t) p[2] << 8) | (uint32_t) p[3];
+        return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+               ((uint32_t)p[2] << 8) | (uint32_t)p[3];
     }
-    return (uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16)
-           | ((uint32_t) p[3] << 24);
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[3] << 24);
 }
 
 // 1 if the byte is printable ASCII (0x20..0x7E). Anything else (ESC, BEL,
 // newline, NUL, bytes >= 0x80...) could drive the terminal if printed raw.
-static int is_printable_ascii(unsigned char c)
-{
+static int is_printable_ascii(unsigned char c) {
     return c >= 0x20 && c <= 0x7E;
 }
 
 /* Number of pixel bytes the H block calls for. Shared by the pre-allocation
  * check in validate_and_measure() and the final defensive check below. */
-static enum mpng_status expected_pixel_bytes(uint8_t categorie, uint32_t largeur, uint32_t hauteur, uint64_t* expected);
+static enum mpng_status expected_pixel_bytes(uint8_t categorie,
+                                             uint32_t largeur, uint32_t hauteur,
+                                             uint64_t* expected);
 
-void mpng_free(struct mpng* img)
-{
+void mpng_free(struct mpng* img) {
     free(img->pixels);
     free(img->comments);
     img->pixels = NULL;
@@ -60,9 +58,8 @@ void mpng_free(struct mpng* img)
 
 /* A block type is printed in error messages. Never pass an arbitrary byte to
  * printf(); an ESC or other control byte could manipulate the terminal. */
-static char safe_block_type(unsigned char c)
-{
-    return is_printable_ascii(c) ? (char) c : '?';
+static char safe_block_type(unsigned char c) {
+    return is_printable_ascii(c) ? (char)c : '?';
 }
 
 // Single validation/measurement pass, in one given byte order (big = 0 for
@@ -70,8 +67,10 @@ static char safe_block_type(unsigned char c)
 // whether the block structure is legal; mpng_parse() afterwards only copies
 // the bytes this pass has already accepted. Everything is checked before any
 // allocation, so a malformed file can never leave a half-filled buffer behind.
-static enum mpng_status validate_and_measure(const unsigned char* buf, size_t len, int big, struct mpng* out, size_t* pixels_total, size_t* n_comments, struct mpng_diag* diag)
-{
+static enum mpng_status
+validate_and_measure(const unsigned char* buf, size_t len, int big,
+                     struct mpng* out, size_t* pixels_total, size_t* n_comments,
+                     struct mpng_diag* diag) {
     size_t pos = MPNG_MAGIC_LEN;
     int seen_header = 0;
     int seen_data = 0;
@@ -99,13 +98,13 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
             return MPNG_ERR_TRAILING_BYTES;
         }
 
-        type = (char) buf[pos];
+        type = (char)buf[pos];
         lambda = read_u16(buf + pos + 1, big);
         content = buf + pos + BLOCK_HEAD_LEN;
 
         /* The block content must fit inside the file. */
-        if ((size_t) lambda > len - pos - BLOCK_HEAD_LEN) {
-            diag->block_type = safe_block_type((unsigned char) type);
+        if ((size_t)lambda > len - pos - BLOCK_HEAD_LEN) {
+            diag->block_type = safe_block_type((unsigned char)type);
             return MPNG_ERR_TRUNCATED;
         }
 
@@ -147,8 +146,8 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
             if (seen_data) {
                 return MPNG_ERR_PALETTE_ORDER;
             }
-            if (lambda == 0 || lambda % 3 != 0
-                || lambda > sizeof(out->palette)) {
+            if (lambda == 0 || lambda % 3 != 0 ||
+                lambda > sizeof(out->palette)) {
                 return MPNG_ERR_PALETTE_SIZE;
             }
             out->palette_colors = lambda / 3;
@@ -166,12 +165,12 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
             break;
 
         default:
-            diag->block_type = safe_block_type((unsigned char) type);
+            diag->block_type = safe_block_type((unsigned char)type);
             return MPNG_ERR_UNKNOWN_BLOCK;
         }
 
         last_type = type;
-        pos += BLOCK_HEAD_LEN + (size_t) lambda;
+        pos += BLOCK_HEAD_LEN + (size_t)lambda;
     }
 
     if (!seen_header) {
@@ -195,13 +194,12 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
      * last block, so this is the first point where dimensions are known. */
     {
         uint64_t expected;
-        enum mpng_status st =
-            expected_pixel_bytes(out->categorie, out->largeur, out->hauteur,
-                                 &expected);
+        enum mpng_status st = expected_pixel_bytes(out->categorie, out->largeur,
+                                                   out->hauteur, &expected);
         if (st != MPNG_OK) {
             return st;
         }
-        if ((uint64_t) *pixels_total != expected) {
+        if ((uint64_t)*pixels_total != expected) {
             diag->expected = expected;
             diag->got = *pixels_total;
             return MPNG_ERR_PIXEL_COUNT;
@@ -212,26 +210,26 @@ static enum mpng_status validate_and_measure(const unsigned char* buf, size_t le
 
 // Number of pixel bytes requested by the H block. uint64_t arithmetic keeps
 // largeur * hauteur (and * 3) from overflowing on 32-bit size_t platforms.
-static enum mpng_status expected_pixel_bytes(uint8_t categorie, uint32_t largeur,
-                                             uint32_t hauteur, uint64_t* expected)
-{
-    uint64_t nb_pixels = (uint64_t) largeur * hauteur;
+static enum mpng_status expected_pixel_bytes(uint8_t categorie,
+                                             uint32_t largeur, uint32_t hauteur,
+                                             uint64_t* expected) {
+    uint64_t nb_pixels = (uint64_t)largeur * hauteur;
 
     switch (categorie) {
     case MPNG_CAT_NEB:
         *expected = (nb_pixels + 7) / 8; /* 1 bit per pixel */
         return MPNG_OK;
     case MPNG_CAT_NVG:
-        *expected = nb_pixels;           /* 1 byte per pixel */
+        *expected = nb_pixels; /* 1 byte per pixel */
         return MPNG_OK;
     case MPNG_CAT_C24:
         if (nb_pixels > UINT64_MAX / 3) {
             return MPNG_ERR_TOO_LARGE;
         }
-        *expected = nb_pixels * 3;       /* 3 bytes per pixel */
+        *expected = nb_pixels * 3; /* 3 bytes per pixel */
         return MPNG_OK;
     case MPNG_CAT_P8C:
-        *expected = nb_pixels;           /* 1 palette index per pixel */
+        *expected = nb_pixels; /* 1 palette index per pixel */
         return MPNG_OK;
     default:
         return MPNG_ERR_BAD_CATEGORY;
@@ -240,8 +238,7 @@ static enum mpng_status expected_pixel_bytes(uint8_t categorie, uint32_t largeur
 
 // Final defensive check, after the second pass has filled pixels_len. The
 // authoritative comparison already happened before any allocation.
-static enum mpng_status check_pixel_len(struct mpng* img)
-{
+static enum mpng_status check_pixel_len(struct mpng* img) {
     uint64_t expected;
     enum mpng_status st = expected_pixel_bytes(img->categorie, img->largeur,
                                                img->hauteur, &expected);
@@ -258,8 +255,7 @@ static enum mpng_status check_pixel_len(struct mpng* img)
 }
 
 enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
-                            struct mpng* out)
-{
+                            struct mpng* out) {
     enum mpng_status st = MPNG_OK;
     enum mpng_status le_st = MPNG_OK;
     struct mpng_diag le_diag = {0};
@@ -326,15 +322,15 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
     // buffers because validate_and_measure() accepted exactly these blocks.
     while (offset + BLOCK_HEAD_LEN <= len) {
         const unsigned char* block = buf + offset;
-        char type = (char) block[0];
+        char type = (char)block[0];
         uint16_t lambda = read_u16(block + 1, big);
         const unsigned char* content = block + BLOCK_HEAD_LEN;
 
         // The block must fit inside the buffer, otherwise we would read
         // (and copy) bytes that are past its end.
-        if ((size_t) lambda > len - offset - BLOCK_HEAD_LEN) {
+        if ((size_t)lambda > len - offset - BLOCK_HEAD_LEN) {
             out->diag.block_type =
-                is_printable_ascii((unsigned char) type) ? type : '?';
+                is_printable_ascii((unsigned char)type) ? type : '?';
             st = MPNG_ERR_TRUNCATED;
             goto cleanup;
         }
@@ -370,7 +366,7 @@ enum mpng_status mpng_parse(const unsigned char* buf, size_t len,
             }
         }
 
-        offset += BLOCK_HEAD_LEN + (size_t) lambda;
+        offset += BLOCK_HEAD_LEN + (size_t)lambda;
     }
 
     st = check_pixel_len(out);

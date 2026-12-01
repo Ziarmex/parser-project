@@ -1,6 +1,6 @@
 #include <stdio.h>
-#include <string.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 
 #include "display.h"
@@ -11,10 +11,9 @@
 
 // Largest input file we accept (64 MiB). The whole file is loaded in memory,
 // so without a cap a huge file would exhaust RAM.
-#define MAX_FILE_SIZE ((off_t) 64 * 1024 * 1024)
+#define MAX_FILE_SIZE ((off_t)64 * 1024 * 1024)
 
-static void print_usage(const char* prog)
-{
+static void print_usage(const char* prog) {
     fprintf(stderr, "Usage: %s <file.mp> [--set <i>=<r>,<g>,<b>]...\n", prog);
     fprintf(stderr, "       %s --mpfy <LETTER> [--nvg|--c24|--p8c]\n", prog);
     fprintf(stderr, "       %s --stream <file.mp|->\n", prog);
@@ -22,8 +21,8 @@ static void print_usage(const char* prog)
 
 // Parse an "index=r,g,b" palette override (every value in 0..255).
 // Returns 0 on success, -1 if the text is invalid.
-static int parse_color(const char* text, unsigned int* index, unsigned char* rgb)
-{
+static int parse_color(const char* text, unsigned int* index,
+                       unsigned char* rgb) {
     unsigned int values[4];
 
     for (int i = 0; i < 4; i++) {
@@ -33,7 +32,7 @@ static int parse_color(const char* text, unsigned int* index, unsigned char* rgb
         if (end == text || value > 255) {
             return -1;
         }
-        values[i] = (unsigned int) value;
+        values[i] = (unsigned int)value;
 
         if (i == 0) {
             if (*end != '=') {
@@ -50,9 +49,9 @@ static int parse_color(const char* text, unsigned int* index, unsigned char* rgb
     }
 
     *index = values[0];
-    rgb[0] = (unsigned char) values[1];
-    rgb[1] = (unsigned char) values[2];
-    rgb[2] = (unsigned char) values[3];
+    rgb[0] = (unsigned char)values[1];
+    rgb[1] = (unsigned char)values[2];
+    rgb[2] = (unsigned char)values[3];
     return 0;
 }
 
@@ -61,15 +60,14 @@ static int parse_color(const char* text, unsigned int* index, unsigned char* rgb
 //   with --nvg:     writes <LETTER>_nvg.mp  (grayscale)
 //   with --c24:     writes <LETTER>_c24.mp  (true colours)
 //   with --p8c:     writes <LETTER>_p8c.mp  (256-colour palette)
-static int run_mpfy(int argc, char* argv[])
-{
+static int run_mpfy(int argc, char* argv[]) {
     int gray = (argc == 4 && strcmp(argv[3], "--nvg") == 0);
     int color = (argc == 4 && strcmp(argv[3], "--c24") == 0);
     int palette_mode = (argc == 4 && strcmp(argv[3], "--p8c") == 0);
     // argv[2] must be exactly one character: check [0] before [1], so an
     // empty string never makes us read past its terminating NUL.
-    if (argc > 4 || (argc == 4 && !gray && !color && !palette_mode)
-        || argv[2][0] == '\0' || argv[2][1] != '\0') {
+    if (argc > 4 || (argc == 4 && !gray && !color && !palette_mode) ||
+        argv[2][0] == '\0' || argv[2][1] != '\0') {
         fprintf(stderr, "Usage: %s --mpfy <LETTER> [--nvg|--c24|--p8c]\n",
                 argv[0]);
         return EXIT_FAILURE;
@@ -96,14 +94,16 @@ static int run_mpfy(int argc, char* argv[])
             fprintf(stderr, "Unsupported letter: %c\n", letter);
             return EXIT_FAILURE;
         }
-        rc = mpng_write(filename, FONT_W, FONT_H, 1, bitmap, sizeof(bitmap), comment);
+        rc = mpng_write(filename, FONT_W, FONT_H, 1, bitmap, sizeof(bitmap),
+                        comment);
     } else if (color) {
         unsigned char bitmap[FONT_W * FONT_H * 3];
         if (font_c24(letter, bitmap) != 0) {
             fprintf(stderr, "Unsupported letter: %c\n", letter);
             return EXIT_FAILURE;
         }
-        rc = mpng_write(filename, FONT_W, FONT_H, 2, bitmap, sizeof(bitmap), comment);
+        rc = mpng_write(filename, FONT_W, FONT_H, 2, bitmap, sizeof(bitmap),
+                        comment);
     } else if (palette_mode) {
         unsigned char palette[256 * 3];
         unsigned char bitmap[FONT_W * FONT_H];
@@ -132,8 +132,8 @@ static int run_mpfy(int argc, char* argv[])
 // Read a whole regular file into a freshly allocated buffer.
 // Returns 0 and hands the buffer to the caller (who must free it), or -1
 // after printing an error; nothing is left allocated or open on failure.
-static int load_file(const char* path, unsigned char** buf_out, size_t* len_out)
-{
+static int load_file(const char* path, unsigned char** buf_out,
+                     size_t* len_out) {
     int rc = -1;
     FILE* file = NULL;
     unsigned char* buf = NULL;
@@ -158,11 +158,11 @@ static int load_file(const char* path, unsigned char** buf_out, size_t* len_out)
     }
     if (st.st_size > MAX_FILE_SIZE) {
         fprintf(stderr, "%s: file too large (max %lld bytes)\n", path,
-                (long long) MAX_FILE_SIZE);
+                (long long)MAX_FILE_SIZE);
         goto cleanup;
     }
 
-    size = (size_t) st.st_size;
+    size = (size_t)st.st_size;
 
     // malloc(0) may return NULL, which would look like an allocation failure.
     // An empty buffer is fine: the parser rejects it as "not a Mini-PNG".
@@ -190,8 +190,7 @@ cleanup:
     return rc;
 }
 
-static void report_parse_error(enum mpng_status st, const struct mpng* img)
-{
+static void report_parse_error(enum mpng_status st, const struct mpng* img) {
     switch (st) {
     case MPNG_OK:
         break;
@@ -211,8 +210,9 @@ static void report_parse_error(enum mpng_status st, const struct mpng* img)
         fprintf(stderr, "Image too large\n");
         break;
     case MPNG_ERR_PIXEL_COUNT:
-        fprintf(stderr, "Wrong amount of pixel data: expected %llu bytes, got %zu\n",
-                (unsigned long long) img->diag.expected, img->diag.got);
+        fprintf(stderr,
+                "Wrong amount of pixel data: expected %llu bytes, got %zu\n",
+                (unsigned long long)img->diag.expected, img->diag.got);
         break;
     case MPNG_ERR_NOMEM:
         fprintf(stderr, "Out of memory\n");
@@ -252,8 +252,9 @@ static void report_parse_error(enum mpng_status st, const struct mpng* img)
         fprintf(stderr, "More than one P block\n");
         break;
     case MPNG_ERR_PALETTE_ORDER:
-        fprintf(stderr,
-                "P block must directly precede the first D block of a P8C image\n");
+        fprintf(
+            stderr,
+            "P block must directly precede the first D block of a P8C image\n");
         break;
     case MPNG_ERR_PALETTE_INDEX:
         fprintf(stderr, "Invalid palette index\n");
@@ -261,8 +262,7 @@ static void report_parse_error(enum mpng_status st, const struct mpng* img)
     }
 }
 
-static void print_image(const struct mpng* img)
-{
+static void print_image(const struct mpng* img) {
     if (img->has_header) {
         printf("Largeur = %u\n", img->largeur);
         printf("Hauteur = %u\n", img->hauteur);
@@ -270,8 +270,8 @@ static void print_image(const struct mpng* img)
     }
 
     for (size_t i = 0; i < img->n_comments; i++) {
-        printf("Commentaires = %.*s\n", (int) img->comments[i].len,
-               (const char*) img->comments[i].text);
+        printf("Commentaires = %.*s\n", (int)img->comments[i].len,
+               (const char*)img->comments[i].text);
     }
 
     switch (img->categorie) {
@@ -294,8 +294,7 @@ static void print_image(const struct mpng* img)
 }
 
 static int apply_overrides(struct mpng* img, const unsigned char* set,
-                           const unsigned char* rgb)
-{
+                           const unsigned char* rgb) {
     for (unsigned int i = 0; i < 256; i++) {
         if (!set[i]) {
             continue;
@@ -311,8 +310,7 @@ static int apply_overrides(struct mpng* img, const unsigned char* set,
     return 0;
 }
 
-int main(int argc, char* argv[])
-{
+int main(int argc, char* argv[]) {
     if (argc >= 3 && strcmp(argv[1], "--mpfy") == 0) {
         return run_mpfy(argc, argv);
     }
@@ -343,15 +341,15 @@ int main(int argc, char* argv[])
     }
 
     // Palette overrides: --set <index>=<red>,<green>,<blue> (repeatable).
-    unsigned char override_rgb[256 * 3] = { 0 };
-    unsigned char override_set[256] = { 0 };
+    unsigned char override_rgb[256 * 3] = {0};
+    unsigned char override_set[256] = {0};
 
     for (int i = 2; i < argc; i += 2) {
         unsigned int index;
         unsigned char rgb[3];
 
-        if (strcmp(argv[i], "--set") != 0 || i + 1 >= argc
-            || parse_color(argv[i + 1], &index, rgb) != 0) {
+        if (strcmp(argv[i], "--set") != 0 || i + 1 >= argc ||
+            parse_color(argv[i + 1], &index, rgb) != 0) {
             fprintf(stderr, "Invalid palette override\n");
             print_usage(argv[0]);
             return EXIT_FAILURE;

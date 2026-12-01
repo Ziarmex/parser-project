@@ -11,45 +11,40 @@
  * file-mode 64 MiB input cap: a legal file can never carry more pixel
  * data than that, so a header announcing more is hostile or pointless.
  * Without it, a 20-byte stream could commit gigabytes on malloc(). */
-#define MAX_PIXEL_BYTES ((uint64_t) 64 * 1024 * 1024)
+#define MAX_PIXEL_BYTES ((uint64_t)64 * 1024 * 1024)
 
 // Read a 16-bit / 32-bit integer in the byte order detected at the first
 // block. The framework does not define the endianness of the length and
 // dimension fields; a stream decides it once, from the H block.
-static uint16_t read_u16(const unsigned char* p, int big)
-{
+static uint16_t read_u16(const unsigned char* p, int big) {
     if (big) {
-        return (uint16_t) (((uint16_t) p[0] << 8) | (uint16_t) p[1]);
+        return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
     }
-    return (uint16_t) (p[0] | ((uint16_t) p[1] << 8));
+    return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
 }
 
-static uint32_t read_u32(const unsigned char* p, int big)
-{
+static uint32_t read_u32(const unsigned char* p, int big) {
     if (big) {
-        return ((uint32_t) p[0] << 24) | ((uint32_t) p[1] << 16)
-               | ((uint32_t) p[2] << 8) | (uint32_t) p[3];
+        return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+               ((uint32_t)p[2] << 8) | (uint32_t)p[3];
     }
-    return (uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16)
-           | ((uint32_t) p[3] << 24);
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[3] << 24);
 }
 
-static int is_printable_ascii(unsigned char c)
-{
+static int is_printable_ascii(unsigned char c) {
     return c >= 0x20 && c <= 0x7E;
 }
 
-static char safe_block_type(unsigned char c)
-{
-    return is_printable_ascii(c) ? (char) c : '?';
+static char safe_block_type(unsigned char c) {
+    return is_printable_ascii(c) ? (char)c : '?';
 }
 
 // Redraw the pixels received so far. Missing pixels are the initial colour
 // (white, except for paletted images where they are palette entry 0).
-static void draw(const unsigned char* pixels, size_t pixels_len, uint32_t largeur,
-                 uint32_t hauteur, uint8_t categorie,
-                 const unsigned char* palette, unsigned int palette_colors)
-{
+static void draw(const unsigned char* pixels, size_t pixels_len,
+                 uint32_t largeur, uint32_t hauteur, uint8_t categorie,
+                 const unsigned char* palette, unsigned int palette_colors) {
     printf("\x1b[H\x1b[2J"); // home + clear screen
 
     if (categorie == 0) {
@@ -67,8 +62,7 @@ static void draw(const unsigned char* pixels, size_t pixels_len, uint32_t largeu
     usleep(100000); // simulate the time it takes for the next block to arrive
 }
 
-int stream_display(FILE* in)
-{
+int stream_display(FILE* in) {
     uint32_t largeur = 0;
     uint32_t hauteur = 0;
     uint8_t categorie = 0;
@@ -89,8 +83,8 @@ int stream_display(FILE* in)
     int rc = -1;
 
     char magic[8];
-    if (fread(magic, 1, sizeof(magic), in) != sizeof(magic)
-        || memcmp(magic, "Mini-PNG", 8) != 0) {
+    if (fread(magic, 1, sizeof(magic), in) != sizeof(magic) ||
+        memcmp(magic, "Mini-PNG", 8) != 0) {
         fprintf(stderr, "Not a Mini-PNG file\n");
         goto done;
     }
@@ -107,7 +101,7 @@ int stream_display(FILE* in)
             goto done;
         }
 
-        char type = (char) block_header[0];
+        char type = (char)block_header[0];
 
         /* The header must come first: a stream cannot know what to do with
          * earlier blocks, and their lambda could not even be read before
@@ -121,10 +115,10 @@ int stream_display(FILE* in)
         /* Decide the byte order from the H block: its lambda is exactly 9
          * in the encoder's own dialect, whichever it is. */
         if (type == 'H' && big < 0) {
-            uint16_t le = (uint16_t) (block_header[1]
-                                      | ((uint16_t) block_header[2] << 8));
-            uint16_t be = (uint16_t) (((uint16_t) block_header[1] << 8)
-                                      | block_header[2]);
+            uint16_t le =
+                (uint16_t)(block_header[1] | ((uint16_t)block_header[2] << 8));
+            uint16_t be =
+                (uint16_t)(((uint16_t)block_header[1] << 8) | block_header[2]);
             if (le == 9) {
                 big = 0;
             } else if (be == 9) {
@@ -142,7 +136,7 @@ int stream_display(FILE* in)
 
         if (lambda > 0 && fread(content, 1, lambda, in) != lambda) {
             fprintf(stderr, "Truncated block '%c'\n",
-                    safe_block_type((unsigned char) type));
+                    safe_block_type((unsigned char)type));
             free(content);
             goto done;
         }
@@ -170,7 +164,7 @@ int stream_display(FILE* in)
             }
 
             // Work out how many pixel bytes the final image will have.
-            uint64_t nb_pixels = (uint64_t) largeur * hauteur;
+            uint64_t nb_pixels = (uint64_t)largeur * hauteur;
             uint64_t expected;
 
             if (categorie == 0) {
@@ -192,7 +186,7 @@ int stream_display(FILE* in)
                 goto done;
             }
 
-            pixels_len = (size_t) expected;
+            pixels_len = (size_t)expected;
             pixels = malloc(pixels_len > 0 ? pixels_len : 1);
             if (pixels == NULL) {
                 perror("malloc");
@@ -242,8 +236,8 @@ int stream_display(FILE* in)
             }
             /* P must directly precede the FIRST D block only: after it,
              * any number of D blocks is legal (multi-block images). */
-            if (categorie == 3 && !seen_data
-                && (!seen_palette || last_type != 'P')) {
+            if (categorie == 3 && !seen_data &&
+                (!seen_palette || last_type != 'P')) {
                 fprintf(stderr,
                         "P block must directly precede the first D block\n");
                 free(content);
@@ -254,7 +248,7 @@ int stream_display(FILE* in)
                 free(content);
                 goto done;
             }
-            if ((size_t) lambda > pixels_len - received) {
+            if ((size_t)lambda > pixels_len - received) {
                 fprintf(stderr, "Too much pixel data\n");
                 free(content);
                 goto done;
@@ -264,7 +258,8 @@ int stream_display(FILE* in)
                 for (uint16_t i = 0; i < lambda; i++) {
                     if (content[i] >= palette_colors) {
                         fprintf(stderr,
-                                "Invalid palette index %u (palette has %u colours)\n",
+                                "Invalid palette index %u (palette has %u "
+                                "colours)\n",
                                 content[i], palette_colors);
                         free(content);
                         goto done;
@@ -280,7 +275,7 @@ int stream_display(FILE* in)
                  palette_colors);
         } else {
             fprintf(stderr, "Unknown block type '%c'\n",
-                    safe_block_type((unsigned char) type));
+                    safe_block_type((unsigned char)type));
             free(content);
             goto done;
         }
