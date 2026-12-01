@@ -5,7 +5,8 @@ Ce document inventorie chaque point sous-spécifié (ou ambigu) du sujet
 avec sa justification. Il sert de base au rapport PDF
 (`Mini-PNG-ambiguites-et-decisions.pdf`) et à la préparation de l'oral.
 
-Méthode : le sujet est parcouru ligne par ligne ; chaque silence, imprécision ou
+Méthode : le sujet est parcouru ligne par ligne ; chaque point non défini,
+imprécision ou
 contradiction du texte est rapproché du code ; les justifications sont classées
 selon la hiérarchie ci-dessous.
 
@@ -128,7 +129,8 @@ corpus (A, L, Z : largeur 8 ; damier : 64) ont une largeur multiple de 8.
   sans énumérer les canaux — un mutisme un cran au-dessus. **Décision :
   cohérence interne** — les entrées suivent la même convention RVB que les
   pixels C24 du même standard, confirmé par PNG (RGB) *(niveau 3)*. Deux
-  niveaux de silence différents dans un même format : un point d'analyse pour
+  niveaux d'absence de définition différents dans un même format : un point
+  d'analyse pour
   le rapport.
 - **Alignement des lignes C24 (padding à 4 octets à la BMP) :** envisagé,
   écarté — même argument de concaténation (§2.4) ; aucune détection.
@@ -341,7 +343,7 @@ Q6 définit `A → A.mp`, mais Q8/Q10/Q11 ne nomment jamais les autres sorties.
 
 Un fichier venu d'un « autre dialecte » numérique (big-endian) est lu
 correctement : sortie identique. Un fichier dont *aucun* dialecte ne valide la
-structure est rejeté avec l'erreur du dialecte LE — jamais rendu en charabia,
+structure est rejeté avec l'erreur du dialecte LE — jamais rendu illisible,
 jamais un crash. *Fail loudly plutôt que render garbage* : une seule forme
 acceptée par point ambigu, tout écart est explicite.
 

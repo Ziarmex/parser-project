@@ -26,7 +26,7 @@ HTML_CONTENT = """
 <section class="titlepage">
   <p class="doc-kind">PROJET — LANGAGE C ET SÉCURITÉ</p>
   <h1>Mini-PNG<br>Ambiguïtés du format<br>et décisions de conception</h1>
-  <p class="subtitle">Analyser chaque silence du standard,<br>y répondre par une décision détectée, héritée ou argumentée</p>
+  <p class="subtitle">Analyser chaque zone non définie du standard,<br>y répondre par une décision détectée, héritée ou argumentée</p>
   <p class="context">
     Parser d'images Mini-PNG — analyse du « standard », de ses faiblesses
     et des choix d'implémentation qui en découlent.<br>
@@ -41,8 +41,8 @@ HTML_CONTENT = """
     <li><a href="#contexte">Contexte et question de recherche</a></li>
     <li><a href="#format">Le format en deux minutes</a></li>
     <li><a href="#methode">Méthode : la hiérarchie des justifications</a></li>
-    <li><a href="#endianness">Le seul silence détectable : l'endianness</a></li>
-    <li><a href="#indecidables">Les silences indécidables</a></li>
+    <li><a href="#endianness">La seule ambiguïté détectable : l'endianness</a></li>
+    <li><a href="#indecidables">Les ambiguïtés indétectables</a></li>
     <li><a href="#inventaire">Inventaire complet des ambiguïtés</a></li>
     <li><a href="#arbre">Le principe en action : l'arbre de décision</a></li>
     <li><a href="#limites">Limites et risques résiduels</a></li>
@@ -73,7 +73,7 @@ programme doit accepter toutes les variantes plausibles du format —
 plusieurs entrées possibles, une sortie figée — ou, quand c'est
 informationnellement impossible, justifier une décision unique.</p>
 
-<blockquote>Question de recherche : pour chaque silence du cadre Mini-PNG,
+<blockquote>Question de recherche : pour chaque point que le cadre Mini-PNG ne définit pas,
 peut-on accepter tous les cas possibles ? Et si non, quelle décision prendre
 et comment la justifier ?</blockquote>
 
@@ -116,8 +116,8 @@ composantes des pixels couleurs.</td></tr>
 <tr><td><b>2 — Détecté</b></td>
 <td>Le cadre ne dit rien, mais le fichier porte l'information : le
 programme identifie seul le cas, la sortie reste figée.</td>
-<td><b>Endianness</b> des champs numériques : petit-boutiste essayé
-d'abord, gros-boutiste ensuite (voir section 4).</td></tr>
+<td><b>Endianness</b> des champs numériques : little-endian essayé
+d'abord, big-endian ensuite (voir section 4).</td></tr>
 <tr><td><b>3 — Décision héritée ou argumentée</b></td>
 <td>Ni le texte ni le fichier ne peuvent trancher ; toute décision est
 défendable si elle est auto-cohérente (générateur et parser symétriques)
@@ -138,33 +138,33 @@ rôle — celui de <b>test de conformité</b> (le sujet fixe sa sortie attendue
 et exige que la génération puis la relecture produisent la même image), et
 de dialecte essayé en premier lors de la détection.</p>
 
-<h2 id="endianness">4. Le seul silence détectable : l'endianness</h2>
+<h2 id="endianness">4. La seule ambiguïté détectable : l'endianness</h2>
 
-<h3>4.1 Le silence</h3>
+<h3>4.1 Le point non défini</h3>
 
 <p>La longueur λ « 2 octets » et les dimensions « 4 octets » : le sujet ne
 dit jamais dans quel ordre. Deux dialectes d'encodage sont donc légaux —
-petit-boutiste (poids faible d'abord : la valeur 9 s'écrit
-<span class="bytes">09 00</span>) et gros-boutiste
+little-endian (poids faible d'abord : la valeur 9 s'écrit
+<span class="bytes">09 00</span>) et big-endian
 (<span class="bytes">00 09</span>). Un encodeur inspiré du PNG écrirait
-naturellement en gros-boutiste — le vrai PNG est gros-boutiste — et ne
+naturellement en big-endian — le vrai PNG est big-endian — et ne
 ferait rien de faux : le cadre le permet.</p>
 
 <h3>4.2 La détection</h3>
 
-<p>Le programme valide d'abord le fichier en le lisant en petit-boutiste
+<p>Le programme valide d'abord le fichier en le lisant en little-endian
 (le dialecte des échantillons du cours et de toute machine x86 ou ARM).
 Si la <i>validation structurelle complète</i> échoue, il recommence en
-gros-boutiste. Si les deux échouent, le fichier est corrompu et l'erreur
-du dialecte petit-boutiste est rapportée. La priorité au petit-boutisme
+big-endian. Si les deux échouent, le fichier est corrompu et l'erreur
+du dialecte little-endian est rapportée. La priorité au little-endian
 rend la détection déterministe en toute circonstance.</p>
 
-<h3>4.3 Ce que la longueur du H épingle vraiment — et sa limite</h3>
+<h3>4.3 Ce que ce que la longueur du H fixe vraiment — et sa limite</h3>
 
 <p>Le λ du bloc H doit valoir <b>exactement 9</b> : cette contrainte rend
 <b>chaque bloc H individuellement</b> dialecte-unique —
-<span class="bytes">09 00</span> en petit-boutiste,
-<span class="bytes">00 09</span> en gros-boutiste, et une écriture
+<span class="bytes">09 00</span> en little-endian,
+<span class="bytes">00 09</span> en big-endian, et une écriture
 « symétrique » <span class="bytes">09 09</span> se lit 2313 dans les deux
 ordres, jamais 9.</p>
 
@@ -172,12 +172,12 @@ ordres, jamais 9.</p>
 lisent des longueurs différentes et avancent donc à des vitesses
 différentes ; chacun peut partitionner la même suite d'octets à sa façon
 et trouver <b>son propre</b> en-tête. Un fichier de 279 octets construit à
-la main le démontre : lu en petit-boutiste c'est une image 8×253, lu en
-gros-boutiste une image 8×256 — les deux lectures valident intégralement.
+la main le démontre : lu en little-endian c'est une image 8×253, lu en
+big-endian une image 8×256 — les deux lectures valident intégralement.
 Un tel « polyglotte » relève de la construction délibérée, pas d'un
 encodeur réel.</p>
 
-<p>La détection reste pourtant <b>déterministe</b> : le petit-boutisme est
+<p>La détection reste pourtant <b>déterministe</b> : le little-endian est
 essayé en premier et la validation complète est exigée pour chaque dialecte.
 Il n'existe aucun départage arbitraire — une règle de priorité explicite
 tranche, et un fichier ambigu relève de la malveillance documentée, pas de
@@ -185,11 +185,11 @@ l'incertitude du programme.</p>
 
 <h3>4.4 La preuve par l'exemple</h3>
 
-<p>Une version gros-boutiste de l'image d'exemple
+<p>Une version big-endian de l'image d'exemple
 (<span class="bytes">A_be.mp</span> : mêmes contenus, λ et dimensions
 inversés octet par octet) est lue avec <b>exactement la même sortie</b> que
 l'original — vérifié automatiquement par la suite de régression du projet
-(comparaison des deux sorties). L'information de boutisme est portée par les
+(comparaison des deux sorties). L'information d'endianness est portée par les
 nombres ; les commentaires, pixels et palettes sont des suites d'octets
 sans ordre, la détection ne les concerne donc pas.</p>
 
@@ -203,7 +203,7 @@ de fichiers complets, lui, reste permissif : un fichier avec le H « au
 milieu » reste légal). Cette asymétrie est assumée et documentée : un
 parser mémoire peut se permettre de re-parcourir, un flux non.</p>
 
-<h2 id="indecidables">5. Les silences indécidables</h2>
+<h2 id="indecidables">5. Les ambiguïtés indétectables</h2>
 
 <h3>5.1 L'ordre des bits dans un octet noir et blanc</h3>
 
@@ -254,7 +254,7 @@ parent.</p>
 24 bits », sans même énumérer les canaux — un mutisme un cran au-dessus.
 <b>Décision : cohérence interne</b> — les entrées de palette suivent la
 même convention que les pixels couleurs du même standard, confirmée par le
-PNG. Deux niveaux de silence différents dans un même format : un point
+PNG. Deux niveaux d'absence de définition différents dans un même format : un point
 d'analyse en soi.</p>
 
 <h3>6.2 Règles au niveau des blocs</h3>
@@ -267,7 +267,7 @@ un ordre ou des quantités ?</td>
 milieu », commentaires entre les données…). Le mode flux exige le H en
 premier.</td>
 <td>Un parser mémoire peut collecter puis interpréter ; un flux a besoin
-des dimensions et du boutisme avant tout pixel.</td></tr>
+des dimensions et du endianness avant tout pixel.</td></tr>
 <tr><td>Plusieurs blocs H</td><td>Rejet</td>
 <td>Deux en-têtes = deux jeux de dimensions contradictoires ; en choisir
 un reviendrait à deviner.</td></tr>
@@ -387,17 +387,17 @@ corrompu qui semble valide</td></tr>
 <p class="flow">↓</p>
 <p class="flow">Lire le marqueur — s'il manque : <b>rejet immédiat</b></p>
 <p class="flow">↓</p>
-<p class="flow">Valider <b>toute</b> la structure en petit-boutiste :
+<p class="flow">Valider <b>toute</b> la structure en little-endian :
 chaque bloc entier · un seul H de 9 octets · quantité de pixels
 <b>exacte</b> · palette valide</p>
 <p class="flow">↓ succès ?</p>
-<p class="flow"><b>oui</b> → image rendue (dialecte petit-boutiste)</p>
-<p class="flow"><b>non</b> → revalider intégralement en gros-boutiste</p>
+<p class="flow"><b>oui</b> → image rendue (dialecte little-endian)</p>
+<p class="flow"><b>non</b> → revalider intégralement en big-endian</p>
 <p class="flow">↓ succès ?</p>
-<p class="flow"><b>oui</b> → image rendue (dialecte gros-boutiste —
-même sortie que son équivalent petit-boutiste)</p>
+<p class="flow"><b>oui</b> → image rendue (dialecte big-endian —
+même sortie que son équivalent little-endian)</p>
 <p class="flow"><b>non</b> → <b>fichier corrompu</b> : rejet avec
-l'erreur du dialecte petit-boutiste, jamais un rendu illisible, jamais un
+l'erreur du dialecte little-endian, jamais un rendu illisible, jamais un
 plantage</p>
 </div>
 
@@ -432,8 +432,8 @@ candidat.</li>
 <table>
 <tr><th>Ambiguïté</th><th>Niveau</th><th>Décision</th><th>Fondement</th></tr>
 <tr><td>Endianness des champs numériques</td><td><b>Détecté</b></td>
-<td>Petit-boutiste essayé, gros-boutiste ensuite ; priorité au
-petit-boutisme</td>
+<td>Little-endian essayé, big-endian ensuite ; priorité au
+little-endian</td>
 <td>λ du H = 9 rend chaque H dialecte-unique ; polyglotte construit
 documenté ; détection déterministe</td></tr>
 <tr><td>Ordre des bits noir et blanc</td><td>Hérité</td>
@@ -449,7 +449,7 @@ par le PNG</td></tr>
 <tr><td>Ordre des blocs</td><td>Argumenté</td>
 <td>Permissif (fichier) ; H en premier (flux)</td>
 <td>Le sujet liste des quantités, pas des positions ; un flux doit
-connaître son en-tête et son boutisme</td></tr>
+connaître son en-tête et son endianness</td></tr>
 <tr><td>Plusieurs H / longueur du H</td><td>Argumenté</td>
 <td>Rejet / exactement 9</td><td>Pas d'en-tête contradictoire ni d'octets
 non définis</td></tr>
@@ -497,10 +497,10 @@ soutenance :</p>
 <li><b>La contradiction du sujet lui-même</b> sur la catégorie de la
 palette : la preuve que le standard a été lu de façon critique, pas
 seulement implémenté.</li>
-<li><b>La détection du boutisme et sa limite maîtrisée</b> : la longueur du
+<li><b>La détection du endianness et sa limite maîtrisée</b> : la longueur du
 bloc d'en-tête rend chaque en-tête dialecte-unique ; un fichier
 « polyglotte » construit à la main peut pourtant satisfaire les deux
-lectures — la priorité au petit-boutisme rend la détection déterministe, et
+lectures — la priorité au little-endian rend la détection déterministe, et
 le polyglotte documenté prouve que la limite a été trouvée et domptée.</li>
 <li><b>Les ambiguïtés découvertes à la relecture</b> — les accents
 impossibles dans les commentaires, les blocs qui coupent un pixel : la
@@ -511,7 +511,7 @@ preuve que l'analyse a été menée jusqu'au bout.</li>
 aux consignes du rapport : identifiants et exemples d'octets seulement.
 La suite de régression du projet vérifie automatiquement chaque
 comportement décrit ici : échantillons lisibles, sortie identique pour les
-deux boutismes, allers-retours de génération, rejets des fichiers
+deux endiannesss, allers-retours de génération, rejets des fichiers
 corrompus.</p>
 
 </body>
