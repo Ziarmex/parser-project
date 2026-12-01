@@ -12,5 +12,8 @@ bin/
 docs/book/book.html
 docs/book/__pycache__/
 
+# Generated report files
+docs/rapport/__pycache__/
+
 # Generated PDF documents
 *.pdf
