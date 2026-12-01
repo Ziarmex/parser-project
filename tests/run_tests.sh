@@ -105,5 +105,27 @@ else
     ok "message d'erreur assaini (pas d'octet ESC)"
 fi
 
+# 10) P8C à plusieurs blocs D : accepté en stream comme en fichier.
+if "$BIN" --stream "$ROOT/data/mandelbrot_p8c.mp" >/dev/null 2>&1; then
+    ok "stream accepte P8C multi-blocs-D"
+else
+    ko "stream devrait accepter P8C multi-blocs-D"
+fi
+
+# 11) Dimensions délirantes en stream : rejet AVANT l'allocation.
+printf 'Mini-PNGH\x09\x00\x10\x27\x00\x00\x10\x27\x00\x00\x01' >"$TMP/huge.mp"
+err="$("$BIN" --stream "$TMP/huge.mp" 2>&1 >/dev/null)"
+case "$err" in
+    *"Image too large"*) ok "stream rejette les dimensions délirantes avant allocation" ;;
+    *) ko "stream devrait rejeter proprement (dit : $err)" ;;
+esac
+
+# 12) Un échec d'écriture sur stdout doit faire échouer le programme.
+if "$BIN" "$ROOT/data/A.mp" >/dev/full 2>/dev/null; then
+    ko "succès mensonger malgré échec d'écriture"
+else
+    ok "échec stdout → code d'échec"
+fi
+
 echo "$pass tests OK, $fail échec(s)"
 [ "$fail" -eq 0 ]

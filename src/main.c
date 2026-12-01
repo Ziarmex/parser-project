@@ -384,6 +384,13 @@ int main(int argc, char* argv[])
     }
 
     print_image(&img);
+
+    /* A silent write failure (full disk, closed pipe) must not be
+     * reported as success: check the stream state before exiting. */
+    if (fflush(stdout) != 0 || ferror(stdout)) {
+        perror("stdout");
+        goto cleanup;
+    }
     rc = EXIT_SUCCESS;
 
 cleanup:

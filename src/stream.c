@@ -7,6 +7,12 @@
 
 #include "display.h"
 
+/* Upper bound on the pixel bytes a stream may announce. Mirrors the
+ * file-mode 64 MiB input cap: a legal file can never carry more pixel
+ * data than that, so a header announcing more is hostile or pointless.
+ * Without it, a 20-byte stream could commit gigabytes on malloc(). */
+#define MAX_PIXEL_BYTES ((uint64_t) 64 * 1024 * 1024)
+
 // Read a 16-bit / 32-bit integer in the byte order detected at the first
 // block. The framework does not define the endianness of the length and
 // dimension fields; a stream decides it once, from the H block.
@@ -180,7 +186,7 @@ int stream_display(FILE* in)
                 expected = nb_pixels * 3;
             }
 
-            if (expected > SIZE_MAX) {
+            if (expected > SIZE_MAX || expected > MAX_PIXEL_BYTES) {
                 fprintf(stderr, "Image too large\n");
                 free(content);
                 goto done;
@@ -234,7 +240,10 @@ int stream_display(FILE* in)
                 free(content);
                 goto done;
             }
-            if (categorie == 3 && (!seen_palette || last_type != 'P')) {
+            /* P must directly precede the FIRST D block only: after it,
+             * any number of D blocks is legal (multi-block images). */
+            if (categorie == 3 && !seen_data
+                && (!seen_palette || last_type != 'P')) {
                 fprintf(stderr,
                         "P block must directly precede the first D block\n");
                 free(content);
@@ -305,6 +314,13 @@ int stream_display(FILE* in)
         fprintf(stderr,
                 "Wrong amount of pixel data: expected %zu bytes, got %zu\n",
                 pixels_len, received);
+        goto done;
+    }
+
+    /* Same policy as file mode: never report success if the image could
+     * not actually be written out (full disk, closed pipe). */
+    if (fflush(stdout) != 0 || ferror(stdout)) {
+        perror("stdout");
         goto done;
     }
 
