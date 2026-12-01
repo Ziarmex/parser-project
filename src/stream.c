@@ -7,13 +7,23 @@
 
 #include "display.h"
 
-static uint16_t read_le16(const unsigned char* p)
+// Read a 16-bit / 32-bit integer in the byte order detected at the first
+// block. The framework does not define the endianness of the length and
+// dimension fields; a stream decides it once, from the H block.
+static uint16_t read_u16(const unsigned char* p, int big)
 {
-    return (uint16_t) (p[0] | (p[1] << 8));
+    if (big) {
+        return (uint16_t) (((uint16_t) p[0] << 8) | (uint16_t) p[1]);
+    }
+    return (uint16_t) (p[0] | ((uint16_t) p[1] << 8));
 }
 
-static uint32_t read_le32(const unsigned char* p)
+static uint32_t read_u32(const unsigned char* p, int big)
 {
+    if (big) {
+        return ((uint32_t) p[0] << 24) | ((uint32_t) p[1] << 16)
+               | ((uint32_t) p[2] << 8) | (uint32_t) p[3];
+    }
     return (uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16)
            | ((uint32_t) p[3] << 24);
 }
@@ -56,6 +66,7 @@ int stream_display(FILE* in)
     uint32_t largeur = 0;
     uint32_t hauteur = 0;
     uint8_t categorie = 0;
+    int big = -1; /* byte order, decided by the first block (the H block) */
 
     unsigned char palette[256 * 3];
     unsigned int palette_colors = 0;
@@ -67,6 +78,7 @@ int stream_display(FILE* in)
     int seen_header = 0;
     int seen_palette = 0;
     int seen_data = 0;
+    int first_block = 1;
     char last_type = 0;
     int rc = -1;
 
@@ -90,7 +102,31 @@ int stream_display(FILE* in)
         }
 
         char type = (char) block_header[0];
-        uint16_t lambda = read_le16(block_header + 1);
+
+        /* The header must come first: a stream cannot know what to do with
+         * earlier blocks, and their lambda could not even be read before
+         * the byte order is decided. The file parser stays permissive. */
+        if (first_block && type != 'H') {
+            fprintf(stderr, "H block must be the first block\n");
+            goto done;
+        }
+        first_block = 0;
+
+        /* Decide the byte order from the H block: its lambda is exactly 9
+         * in the encoder's own dialect, whichever it is. */
+        if (type == 'H' && big < 0) {
+            uint16_t le = (uint16_t) (block_header[1]
+                                      | ((uint16_t) block_header[2] << 8));
+            uint16_t be = (uint16_t) (((uint16_t) block_header[1] << 8)
+                                      | block_header[2]);
+            if (le == 9) {
+                big = 0;
+            } else if (be == 9) {
+                big = 1;
+            }
+        }
+
+        uint16_t lambda = big >= 0 ? read_u16(block_header + 1, big) : 0;
 
         unsigned char* content = malloc(lambda > 0 ? lambda : 1);
         if (content == NULL) {
@@ -110,19 +146,14 @@ int stream_display(FILE* in)
                 free(content);
                 goto done;
             }
-            if (seen_data) {
-                fprintf(stderr, "H block after D block\n");
-                free(content);
-                goto done;
-            }
             if (lambda != 9) {
                 fprintf(stderr, "H block must contain exactly 9 bytes\n");
                 free(content);
                 goto done;
             }
 
-            largeur = read_le32(content);
-            hauteur = read_le32(content + 4);
+            largeur = read_u32(content, big);
+            hauteur = read_u32(content + 4, big);
             categorie = content[8];
 
             if (categorie > 3) {
