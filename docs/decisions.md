@@ -384,6 +384,14 @@ acceptée par point ambigu, tout écart est explicite.
   atteignables), rejets, mode stream. (Le nombre total de tests suit le
   contenu de `data/` et les cas générés : aucun compte n'est codé en dur
   ici.)
+- Portabilité : matrice et preuves détaillées dans
+  [`docs/portabilite.md`](portabilite.md) — suite complète sur x86_64,
+  32 bits, ARM32/ARM64 petit et gros-boutistes, s390x gros-boutiste ;
+  compilation/édition de liens macOS et FreeBSD ; Windows partiel
+  (lecteur, affichage, stream et `--set` fonctionnent, `--mpfy` est bloqué
+  par `fopen("wbx")` sur MinGW) ; proxy RHEL 9 via glibc 2.34. Les limites
+  sont explicites : QEMU, pas de machine ARM physique, pas de runtime
+  macOS/FreeBSD, pas de RHEL 9 réel.
 - Fixtures dédiées : `A_be.mp` (détection), `comment_before_header.mp`
   (asymétrie fichier/stream), `degenerate_0x0.mp` (cas dégénéré),
   `polyglot_le_be.mp` (fichier satisfaisant les deux dialectes : la priorité
