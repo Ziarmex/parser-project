@@ -20,4 +20,7 @@ $(BIN_DIR)/%.o: $(SRC_DIR)/%.c
 clean:
 	rm -rf $(BIN_DIR)
 
-.PHONY: all clean
+test:
+	bash tests/run_tests.sh
+
+.PHONY: all clean test
