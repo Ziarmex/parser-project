@@ -7,3 +7,10 @@ bin/
 
 # Generated output (created by --mpfy)
 /*.mp
+
+# Generated book files
+docs/book/book.html
+docs/book/__pycache__/
+
+# Generated PDF documents
+*.pdf

@@ -1,0 +1,169 @@
+/* Feuille de style A4 print pour le rapport Mini-PNG (WeasyPrint). */
+
+@page {
+    size: A4;
+    margin: 2cm;
+    @top-center {
+        content: "Mini-PNG — Ambiguïtés du format et décisions de conception";
+        font-size: 8pt;
+        color: #888;
+    }
+    @bottom-center {
+        content: counter(page) " / " counter(pages);
+        font-size: 8pt;
+        color: #888;
+    }
+}
+
+@page titlepage {
+    margin: 3cm 2cm;
+    @top-center { content: none; }
+    @bottom-center { content: none; }
+}
+
+body {
+    font-family: "DejaVu Serif", Georgia, serif;
+    font-size: 10.5pt;
+    line-height: 1.55;
+    color: #1a1a1a;
+    text-align: justify;
+    hyphens: auto;
+}
+
+h1, h2, h3 {
+    font-family: "DejaVu Sans", Helvetica, sans-serif;
+    color: #123;
+    text-align: left;
+    hyphens: none;
+}
+
+h2 {
+    font-size: 15pt;
+    border-bottom: 1.5pt solid #346;
+    padding-bottom: 3pt;
+    margin-top: 22pt;
+    page-break-after: avoid;
+}
+
+h3 {
+    font-size: 11.5pt;
+    margin-top: 14pt;
+    page-break-after: avoid;
+}
+
+p { margin: 5pt 0; }
+
+/* Page de titre */
+.titlepage {
+    page: titlepage;
+    text-align: center;
+    page-break-after: always;
+}
+.titlepage .doc-kind {
+    margin-top: 4.5cm;
+    font-family: "DejaVu Sans", sans-serif;
+    font-size: 10pt;
+    letter-spacing: 0.25em;
+    color: #667;
+}
+.titlepage h1 {
+    margin-top: 0.8cm;
+    font-size: 24pt;
+    line-height: 1.25;
+}
+.titlepage .subtitle {
+    margin-top: 0.5cm;
+    font-size: 12pt;
+    color: #345;
+}
+.titlepage .context {
+    margin-top: 3cm;
+    font-size: 10pt;
+    color: #445;
+    text-align: center;
+}
+.titlepage .date {
+    margin-top: 0.4cm;
+    font-size: 10pt;
+    color: #667;
+}
+
+/* Table des matières */
+.toc {
+    page-break-after: always;
+}
+.toc h2 { border: none; }
+.toc ol { list-style: none; padding-left: 0; }
+.toc li {
+    margin: 3pt 0;
+    font-family: "DejaVu Sans", sans-serif;
+    font-size: 10pt;
+}
+.toc a { text-decoration: none; color: #123; }
+.toc a::after {
+    content: leader('.') " " target-counter(attr(href), page);
+    color: #567;
+}
+
+/* Tableaux */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: "DejaVu Sans", sans-serif;
+    font-size: 8.5pt;
+    margin: 8pt 0 12pt;
+    text-align: left;
+    hyphens: auto;
+}
+th {
+    background: #eef1f5;
+    border-bottom: 1.2pt solid #346;
+    padding: 4pt 5pt;
+    vertical-align: top;
+}
+td {
+    border-bottom: 0.4pt solid #ccd;
+    padding: 4pt 5pt;
+    vertical-align: top;
+}
+tr { page-break-inside: avoid; }
+
+/* Octets d'exemple (données, pas du code) */
+.bytes {
+    font-family: "DejaVu Sans Mono", monospace;
+    font-size: 9pt;
+    background: #f4f4f6;
+    padding: 0 2pt;
+    white-space: nowrap;
+}
+
+/* Encadrés */
+.box {
+    border: 0.8pt solid #99a;
+    background: #f5f6fa;
+    padding: 8pt 10pt;
+    margin: 10pt 0;
+    page-break-inside: avoid;
+}
+.box p { margin: 3pt 0; }
+.box .flow {
+    font-family: "DejaVu Sans", sans-serif;
+    font-size: 9.5pt;
+    text-align: center;
+    margin: 4pt 0;
+}
+.box .flow b { color: #234; }
+
+blockquote {
+    margin: 10pt 14pt;
+    padding-left: 10pt;
+    border-left: 2.5pt solid #678;
+    font-style: italic;
+    color: #234;
+}
+
+ul, ol { margin: 5pt 0 5pt 16pt; padding: 0; }
+li { margin: 3pt 0; }
+
+.small { font-size: 9pt; color: #556; }
+.nobreak { page-break-inside: avoid; }
