@@ -18,7 +18,7 @@ reproduction conservée comme matière d'oral).
 | # | Constat | Sévérité | Zone | Statut |
 |---|---|---|---|---|
 | F14 | Stream : allocation sur la seule foi du H, sans plafond | Important | stream | **corrigé** |
-| F15 | Bug : P8C à plusieurs blocs D rejeté en stream (cassait `mandelbrot_p8c.mp`) | Bug | stream | **corrigé** |
+| F15 | Bug : P8C à plusieurs blocs D rejeté en stream (fixture `stream_demo.mp`) | Bug | stream | **corrigé** |
 | F16 | Erreurs d'écriture stdout ignorées → succès mensonger | Mineur | affichage | **corrigé** |
 | F1 | Amplification mémoire des commentaires (×6,5) | Important | parser (fichier valide) | **à trancher** |
 | F6 | `usleep` par bloc D → ~26 jours au plafond | Important | stream | **à trancher** |
@@ -119,15 +119,19 @@ dernier type vu est forcément 'D', donc **le deuxième bloc D d'une image
 P8C est toujours rejeté**.
 
 - **Preuve avec notre propre échantillon :**
-  `./bin/main data/mandelbrot_p8c.mp` → exit 0 (fichier) ;
-  `./bin/main --stream data/mandelbrot_p8c.mp` → « P block must directly
-  precede the first D block », exit 1.
-- **Portée :** toute image P8C de plus de 65 535 octets de pixels (plus d'un
-  bloc D) — le parseur fichier, lui, l'accepte. Découvert par la passe
-  externe ; présent depuis l'origine du mode stream.
+  `./bin/main data/stream_demo.mp` → exit 0 (fichier) ;
+  `./bin/main --stream data/stream_demo.mp` → « P block must directly
+  precede the first D block », exit 1 (avant le correctif).
+- **Fixture :** `stream_demo.mp` (24×16, 496 octets, 8 blocs D) remplace le
+  gros échantillon Mandelbrot : la démo stream tient dans un terminal et
+  montre huit redraws.
+- **Portée :** toute image P8C comportant plus d'un bloc D. Le writer n'en
+  crée plusieurs qu'au-delà de 65 535 octets, mais le format autorise un
+  découpage arbitraire ; le parseur fichier, lui, l'accepte. Découvert par la
+  passe externe ; présent depuis l'origine du mode stream.
 - **Correctif (une ligne) :** appliquer le contrôle de placement uniquement
   au premier bloc D (`&& !seen_data`), puis ajouter
-  `mandelbrot_p8c.mp --stream` à la suite de régression.
+  `stream_demo.mp --stream` à la suite de régression.
 
 ### F16 — Erreurs d'écriture stdout ignorées → succès mensonger [Mineur]
 
@@ -265,7 +269,7 @@ les plus parlantes en 30 secondes chacune :
 ## Décision restante (quand tu voudras trancher)
 
 - **Corrigés** (commit 40edf79, suite 30/30) : F15 (bug P8C multi-D, test
-  `mandelbrot_p8c.mp --stream`), F14 (plafond de 64 Mio sur les pixels
+  `stream_demo.mp --stream`), F14 (plafond de 64 Mio sur les pixels
   annoncés en stream — RSS 96 Mo → 1,25 Mo pour le PoC de 20 octets),
   F16 (échec d'écriture stdout → code d'échec, test /dev/full).
 - **F1, F6, F7, F2** : corriger ou documenter dans le rapport. Regroupements

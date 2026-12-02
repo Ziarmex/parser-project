@@ -395,7 +395,8 @@ acceptée par point ambigu, tout écart est explicite.
 - Fixtures dédiées : `A_be.mp` (détection), `comment_before_header.mp`
   (asymétrie fichier/stream), `degenerate_0x0.mp` (cas dégénéré),
   `polyglot_le_be.mp` (fichier satisfaisant les deux dialectes : la priorité
-  LE tranche), `esc_block_stream.mp` (assainissement des messages d'erreur).
+  LE tranche), `stream_demo.mp` (P8C 24×16, 8 blocs D : démo stream),
+  `esc_block_stream.mp` (assainissement des messages d'erreur).
 
 ## Phrase clé pour l'oral
 

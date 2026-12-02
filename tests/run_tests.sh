@@ -106,7 +106,7 @@ else
 fi
 
 # 10) P8C à plusieurs blocs D : accepté en stream comme en fichier.
-if "$BIN" --stream "$ROOT/data/mandelbrot_p8c.mp" >/dev/null 2>&1; then
+if "$BIN" --stream "$ROOT/data/stream_demo.mp" >/dev/null 2>&1; then
     ok "stream accepte P8C multi-blocs-D"
 else
     ko "stream devrait accepter P8C multi-blocs-D"

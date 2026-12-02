@@ -18,10 +18,8 @@ docs/rapport/__pycache__/
 # Working aids not part of the submission
 docs/diagrammes.html
 
-# Generated demo images (data/mandelbrot_p8c.mp is a tracked test fixture)
-data/mandelbrot_c24.mp
-data/mandelbrot_nvg.mp
-data/mandelbrot_stream.mp
+# Generated demo images (the tracked streaming fixture is data/stream_demo.mp)
+data/mandelbrot_*.mp
 
 # Generated PDF documents
 *.pdf
