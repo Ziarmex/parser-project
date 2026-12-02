@@ -1,14 +1,27 @@
 # Portability verification log — Mini-PNG
 
 **Status:** working document, not part of the PDF report.  
-**Code under test:** commit `3de4fa2` (the portability log itself is added after that commit; no source code changed).  
-**Date:** 2026-12-01.  
+**Code under test:** commit `3de4fa2` for the cross-build matrix; commit `f692e05` for the small streaming fixture (test/docs-only change).<br>
+**Date:** 2026-12-01; updated 2026-12-02.<br>
 **Host:** WSL2 Linux 6.6.87.2-microsoft-standard-WSL2, x86_64.  
 **Toolchain:** GCC 13.3.0, Zig 0.14.1, QEMU user-static 8.2.2, MinGW-w64 GCC 13, FreeBSD 14.5 base system.
 
 This log records what was actually **built and run**, not what is expected from the
 source. The goal was to replace the “likely portable” statements in the report
 with measured evidence, while keeping the limits explicit.
+
+## Update 2026-12-02 — actual UBS/RHEL 9 run and smaller stream fixture
+
+- The project owner built and ran the suite on the actual **UBS RHEL 9 PC**.
+  Build, `make test`, and additional manual functionality checks were reported
+  successful. This result is **owner-reported**: the exact console transcript,
+  compiler version and test count are not captured in this file yet.
+- The large 160×120 / 20,069-byte Mandelbrot P8C demo was replaced by
+  `data/stream_demo.mp`: **24×16, 496 bytes, 8 D blocks**. `--stream` now performs
+  eight progressive redraws and fits a standard terminal. This is a fixture/test
+  change only; the portability results below are unchanged.
+- Re-verified locally after that change: **56/56** in the working tree and
+  **53/53** from a clean `git archive HEAD` clone.
 
 ## Method
 
@@ -49,10 +62,14 @@ The architecture runs used the working tree, so all report 56/56.
 | macOS arm64 | ✅ | ❌ | not run |
 | FreeBSD 14.5 | ✅ compile + link | ❌ | not run |
 | Windows x86_64 / MinGW | ✅ | 🟡 partial | not run |
-| Actual RHEL 9 userland | — | ❌ | not run |
+| Actual RHEL 9 / UBS PC | ✅ | ✅ owner-reported | ✅ owner-reported |
 | Physical ARM / big-endian machine | — | ❌ | not run (QEMU only) |
 
 `data/A.mp` output was byte-identical across the tested Linux targets.
+
+The cross-build table was measured at `3de4fa2`; the 2026-12-02 fixture change
+is test-data only. “Owner-reported” means the project owner ran it on the UBS
+PC and reported success; no console transcript was captured in this log.
 
 ## Details
 
@@ -77,12 +94,17 @@ endianness, not a hardware certification.
 
 ### RHEL 9
 
-`zig cc -target x86_64-linux-gnu.2.34 ...` builds and the full suite passes
-natively. This checks symbol/API availability against glibc 2.34, the glibc used
-by RHEL 9.
+Two checks:
 
-**Limit:** this is not an actual RHEL 9 userland; RHEL’s GCC 11, headers, SELinux
-and filesystem details were not exercised.
+- **glibc 2.34 proxy:** `zig cc -target x86_64-linux-gnu.2.34 ...` builds and
+  the full suite passes natively. This pins symbol/API availability against
+  glibc 2.34, the glibc used by RHEL 9.
+- **Actual UBS RHEL 9 PC (2026-12-02):** the project owner reported a successful
+  build, `make test` run, and additional manual functionality checks.
+
+**Limit:** the actual RHEL 9 result is owner-reported. The exact OS/compiler
+output, test count and transcript should be pasted here when available; the
+glibc-2.34 proxy remains the reproducible ABI check.
 
 ### macOS
 
@@ -166,6 +188,8 @@ strict build cleaner. FreeBSD headers show the same `usleep` visibility issue.
 
 - Full regression suite passes on x86_64, 32-bit x86, ARM64/ARM32 (little- and
   big-endian), s390x big-endian, and a glibc 2.34 (RHEL 9 proxy) target.
+- The build, test suite and additional manual functionality checks were reported
+  successful on the actual UBS RHEL 9 PC (owner-reported).
 - The source compiles and links on macOS for x86_64 and arm64.
 - The source compiles and links against FreeBSD 14.5 headers, CRT and libc.
 - Windows (MinGW) runs the reader, display, stream and palette override; the
@@ -176,7 +200,7 @@ strict build cleaner. FreeBSD headers show the same `usleep` visibility issue.
 ## What cannot be claimed
 
 - Actual execution on a physical ARM or big-endian machine.
-- Actual RHEL 9 userland execution.
+- An independently captured RHEL 9 transcript (the UBS run is owner-reported).
 - Actual macOS or FreeBSD runtime behavior.
 - Full Windows support, native MSVC/UCRT behavior, or the full test suite on
   Windows.
@@ -192,8 +216,8 @@ strict build cleaner. FreeBSD headers show the same `usleep` visibility issue.
    `-std=gnu11`; add `-pedantic` if desired.
 4. **Portable tests:** guard `/dev/full`, replace `cat -A`, normalize CRLF on
    Windows.
-5. **Real platforms:** run on an actual RHEL 9 machine, a physical ARM board,
-   macOS and FreeBSD.
+5. **Real platforms:** capture the exact UBS/RHEL 9 transcript; run on a
+   physical ARM board, macOS and FreeBSD.
 
 ## Reproduction commands
 
@@ -232,3 +256,12 @@ x86_64-w64-mingw32-gcc -O2 -std=gnu11 -Wall -Wextra \
 The cross-compilers, QEMU binaries and extracted FreeBSD rootfs used for this
 run live under `/tmp/opencode`; they are verification aids and are not part of
 the repository.
+
+## Update history
+
+- **2026-12-01:** initial matrix — x86_64, 32-bit, ARM32/ARM64 LE/BE, s390x BE,
+  glibc 2.34 proxy, macOS/FreeBSD compile+link, Windows MinGW partial, strict
+  C11 checks.
+- **2026-12-02:** actual UBS RHEL 9 PC build/test/manual checks reported
+  successful; stream fixture replaced by `stream_demo.mp` (24×16, 496 bytes,
+  8 D blocks); local suite rechecked at 56/56 and clean archive at 53/53.
