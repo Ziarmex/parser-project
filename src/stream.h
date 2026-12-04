@@ -4,12 +4,12 @@
 #include <stdio.h>
 
 /*
- * Read a Mini-PNG image from an open stream, block by block, and display it as
- * the D blocks arrive. Nothing is seeked: the parser keeps a small amount of
- * state (header, palette, pixels received so far) and redraws the image after
- * each data block.
+ * Lit une image Mini-PNG depuis un flux ouvert, bloc par bloc, et l'affiche
+ * au fur et à mesure que les blocs D arrivent. Aucun déplacement n'est
+ * effectué : l'analyseur conserve un petit état (en-tête, palette, pixels
+ * reçus jusqu'ici) et redessine l'image après chaque bloc de données.
  *
- * Returns 0 on success, -1 on error.
+ * Renvoie 0 en cas de succès, -1 en cas d'erreur.
  */
 int stream_display(FILE* in);
 

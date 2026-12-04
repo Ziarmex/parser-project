@@ -8,27 +8,28 @@
 #define FONT_H 10
 
 /*
- * Return the 8x10 black & white (NEB) bitmap of an uppercase letter:
- * FONT_H bytes, 1 bit per pixel, most significant bit first, one row after
- * another. Returns NULL if the letter is not supported.
+ * Renvoie la matrice de bits noir et blanc (NEB) 8x10 d'une lettre majuscule :
+ * FONT_H octets, 1 bit par pixel, bit de poids fort en premier, une ligne
+ * après l'autre. Renvoie NULL si la lettre n'est pas prise en charge.
  */
 const unsigned char* font_neb(char letter);
 
 int font_nvg(char letter, unsigned char* out);
 
 /*
- * True colour (C24) version of a letter, written into `out`
- * (FONT_W * FONT_H * 3 bytes, three bytes per pixel). White pixels stay white,
- * black pixels get a colour that changes across the letter.
- * Returns 0 on success, -1 if the letter is not supported.
+ * Version en couleurs 24 bits (C24) d'une lettre, écrite dans `out`
+ * (FONT_W * FONT_H * 3 octets, trois octets par pixel). Les pixels blancs
+ * restent blancs, les pixels noirs prennent une couleur qui varie sur toute
+ * la lettre.
+ * Renvoie 0 en cas de succès, -1 si la lettre n'est pas prise en charge.
  */
 int font_c24(char letter, unsigned char* out);
 
 /*
- * Palette (P8C) version of a letter. `palette` receives 256 grey entries
- * (256 * 3 bytes): entry i is the colour (i, i, i). `out` receives
- * FONT_W * FONT_H palette indices, one byte per pixel.
- * Returns 0 on success, -1 if the letter is not supported.
+ * Version palette (P8C) d'une lettre. `palette` reçoit 256 entrées de gris
+ * (256 * 3 octets) : l'entrée i est la couleur (i, i, i). `out` reçoit
+ * FONT_W * FONT_H indices de palette, un octet par pixel.
+ * Renvoie 0 en cas de succès, -1 si la lettre n'est pas prise en charge.
  */
 int font_p8c(char letter, unsigned char* palette, unsigned char* out);
 

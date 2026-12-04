@@ -1,9 +1,9 @@
 #include "font.h"
 
 /*
- * 8x10 black & white font for the uppercase letters A-Z.
- * Each row is one byte, most significant bit is the leftmost pixel,
- * 1 = black and 0 = white. 'A' matches the sample image A.mp.
+ * Police 8x10 noir et blanc pour les lettres majuscules A-Z.
+ * Chaque ligne tient sur un octet, le bit de poids fort est le pixel le plus
+ * à gauche, 1 = noir et 0 = blanc. Le 'A' correspond à l'image d'exemple A.mp.
  */
 static const unsigned char FONT[26][FONT_H] = {
     /* A */ {0x3c, 0x42, 0x81, 0x81, 0x81, 0xff, 0x81, 0x81, 0x81, 0x81},
@@ -42,12 +42,13 @@ const unsigned char* font_neb(char letter) {
 }
 
 /*
- * Grayscale (NVG) version of a letter, written into `out`
- * (FONT_W * FONT_H bytes, one byte per pixel, 0x00 = black, 0xff = white).
- * It starts from the black & white bitmap above and expands each bit into a
- * byte: white pixels become 0xff, black pixels become a gray that gets lighter
- * row after row (dark at the top, light at the bottom) so the levels are
- * visible. Returns 0 on success, -1 if the letter is not supported.
+ * Version en niveaux de gris (NVG) d'une lettre, écrite dans `out`
+ * (FONT_W * FONT_H octets, un octet par pixel, 0x00 = noir, 0xff = blanc).
+ * Elle part de la matrice de bits noir et blanc ci-dessus et étend chaque
+ * bit en un octet : les pixels blancs deviennent 0xff, les pixels noirs
+ * prennent un gris qui s'éclaircit ligne après ligne (foncé en haut, clair
+ * en bas) afin que les niveaux restent visibles. Renvoie 0 en cas de succès,
+ * -1 si la lettre n'est pas prise en charge.
  */
 int font_nvg(char letter, unsigned char* out) {
     const unsigned char* rows = font_neb(letter);
@@ -56,11 +57,11 @@ int font_nvg(char letter, unsigned char* out) {
     }
 
     for (int y = 0; y < FONT_H; y++) {
-        /* Gray level of this row: 0, 20, 40 ... 180 (fits in one byte). */
+        /* Niveau de gris de la ligne : 0, 20, 40 ... 180 (un octet). */
         unsigned char shade = (unsigned char)(y * 20);
 
         for (int x = 0; x < FONT_W; x++) {
-            /* Leftmost pixel is the most significant bit of the row byte. */
+            /* Pixel le plus à gauche = bit de poids fort de l'octet. */
             int black = (rows[y] >> (7 - x)) & 1;
             out[y * FONT_W + x] = black ? shade : 0xff;
         }
@@ -69,10 +70,11 @@ int font_nvg(char letter, unsigned char* out) {
 }
 
 /*
- * True colour (C24) version of a letter, written into `out`
- * (FONT_W * FONT_H * 3 bytes). White pixels stay white, black pixels get a
- * colour that varies with their position: red fades down, green grows to the
- * right and blue grows down. Returns 0 on success, -1 if not supported.
+ * Version en couleurs 24 bits (C24) d'une lettre, écrite dans `out`
+ * (FONT_W * FONT_H * 3 octets). Les pixels blancs restent blancs, les pixels
+ * noirs prennent une couleur qui varie selon leur position : le rouge diminue
+ * vers le bas, le vert augmente vers la droite et le bleu augmente vers le bas.
+ * Renvoie 0 en cas de succès, -1 si la lettre n'est pas prise en charge.
  */
 int font_c24(char letter, unsigned char* out) {
     const unsigned char* rows = font_neb(letter);
@@ -82,7 +84,7 @@ int font_c24(char letter, unsigned char* out) {
 
     for (int y = 0; y < FONT_H; y++) {
         for (int x = 0; x < FONT_W; x++) {
-            /* Leftmost pixel is the most significant bit of the row byte. */
+            /* Pixel le plus à gauche = bit de poids fort de l'octet. */
             int black = (rows[y] >> (7 - x)) & 1;
             unsigned char* p = out + ((size_t)y * FONT_W + x) * 3;
 
@@ -95,10 +97,11 @@ int font_c24(char letter, unsigned char* out) {
 }
 
 /*
- * Palette (P8C) version of a letter. `palette` receives 256 grey entries
- * (256 * 3 bytes): entry i is (i, i, i). `out` receives FONT_W * FONT_H
- * indices: white pixels use 255, black pixels use the same row shade as
- * font_nvg(). Returns 0 on success, -1 if the letter is not supported.
+ * Version palette (P8C) d'une lettre. `palette` reçoit 256 entrées de gris
+ * (256 * 3 octets) : l'entrée i vaut (i, i, i). `out` reçoit FONT_W * FONT_H
+ * indices : les pixels blancs utilisent 255, les pixels noirs utilisent la
+ * même nuance de gris par ligne que font_nvg(). Renvoie 0 en cas de succès,
+ * -1 si la lettre n'est pas prise en charge.
  */
 int font_p8c(char letter, unsigned char* palette, unsigned char* out) {
     const unsigned char* rows = font_neb(letter);
@@ -116,7 +119,7 @@ int font_p8c(char letter, unsigned char* palette, unsigned char* out) {
         unsigned char shade = (unsigned char)(y * 20);
 
         for (int x = 0; x < FONT_W; x++) {
-            /* Leftmost pixel is the most significant bit of the row byte. */
+            /* Pixel le plus à gauche = bit de poids fort de l'octet. */
             int black = (rows[y] >> (7 - x)) & 1;
             out[y * FONT_W + x] = black ? shade : 0xff;
         }

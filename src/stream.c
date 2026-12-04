@@ -7,15 +7,16 @@
 
 #include "display.h"
 
-/* Upper bound on the pixel bytes a stream may announce. Mirrors the
- * file-mode 64 MiB input cap: a legal file can never carry more pixel
- * data than that, so a header announcing more is hostile or pointless.
- * Without it, a 20-byte stream could commit gigabytes on malloc(). */
+/* Borne supérieure du nombre d'octets de pixels qu'un flux peut annoncer.
+ * Reflète la limite d'entrée de 64 Mio du mode fichier : un fichier légal
+ * ne peut jamais transporter plus de données de pixels que cela, donc un
+ * en-tête qui en annonce davantage est hostile ou inutile. Sans elle, un
+ * flux de 20 octets pourrait réserver des gigaoctets lors du malloc(). */
 #define MAX_PIXEL_BYTES ((uint64_t)64 * 1024 * 1024)
 
-// Read a 16-bit / 32-bit integer in the byte order detected at the first
-// block. The framework does not define the endianness of the length and
-// dimension fields; a stream decides it once, from the H block.
+// Lire un entier de 16 bits / 32 bits dans l'ordre d'octets détecté au
+// premier bloc. Le sujet ne définit pas l'ordre des octets des champs de
+// longueur et de dimension ; un flux le décide une fois, à partir du bloc H.
 static uint16_t read_u16(const unsigned char* p, int big) {
     if (big) {
         return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
@@ -40,12 +41,13 @@ static char safe_block_type(unsigned char c) {
     return is_printable_ascii(c) ? (char)c : '?';
 }
 
-// Redraw the pixels received so far. Missing pixels are the initial colour
-// (white, except for paletted images where they are palette entry 0).
+// Redessiner les pixels reçus jusqu'ici. Les pixels manquants ont la couleur
+// initiale (blanc, sauf pour les images palettisées où ils sont l'entrée 0
+// de la palette).
 static void draw(const unsigned char* pixels, size_t pixels_len,
                  uint32_t largeur, uint32_t hauteur, uint8_t categorie,
                  const unsigned char* palette, unsigned int palette_colors) {
-    printf("\x1b[H\x1b[2J"); // home + clear screen
+    printf("\x1b[H\x1b[2J"); // retour au début + effacement de l'écran
 
     if (categorie == 0) {
         display_neb(largeur, hauteur, pixels, pixels_len);
@@ -59,14 +61,14 @@ static void draw(const unsigned char* pixels, size_t pixels_len,
     }
 
     fflush(stdout);
-    usleep(100000); // simulate the time it takes for the next block to arrive
+    usleep(100000); // simuler le temps que met le bloc suivant à arriver
 }
 
 int stream_display(FILE* in) {
     uint32_t largeur = 0;
     uint32_t hauteur = 0;
     uint8_t categorie = 0;
-    int big = -1; /* byte order, decided by the first block (the H block) */
+    int big = -1; /* ordre d'octets, décidé par le premier bloc (le bloc H) */
 
     unsigned char palette[256 * 3];
     unsigned int palette_colors = 0;
@@ -85,7 +87,7 @@ int stream_display(FILE* in) {
     char magic[8];
     if (fread(magic, 1, sizeof(magic), in) != sizeof(magic) ||
         memcmp(magic, "Mini-PNG", 8) != 0) {
-        fprintf(stderr, "Not a Mini-PNG file\n");
+        fprintf(stderr, "Ce n'est pas un fichier Mini-PNG\n");
         goto done;
     }
 
@@ -94,26 +96,27 @@ int stream_display(FILE* in) {
         size_t got = fread(block_header, 1, sizeof(block_header), in);
 
         if (got == 0) {
-            break; // clean end of stream
+            break; // fin de flux propre
         }
         if (got != sizeof(block_header)) {
-            fprintf(stderr, "Truncated block header\n");
+            fprintf(stderr, "En-tête de bloc tronqué\n");
             goto done;
         }
 
         char type = (char)block_header[0];
 
-        /* The header must come first: a stream cannot know what to do with
-         * earlier blocks, and their lambda could not even be read before
-         * the byte order is decided. The file parser stays permissive. */
+        /* L'en-tête doit venir en premier : un flux ne peut pas savoir quoi
+         * faire des blocs précédents, et leur lambda ne pourrait même pas
+         * être lue avant que l'ordre d'octets ne soit décidé. L'analyseur de
+         * fichier reste permissif. */
         if (first_block && type != 'H') {
-            fprintf(stderr, "H block must be the first block\n");
+            fprintf(stderr, "Le bloc H doit être le premier bloc\n");
             goto done;
         }
         first_block = 0;
 
-        /* Decide the byte order from the H block: its lambda is exactly 9
-         * in the encoder's own dialect, whichever it is. */
+        /* Décider l'ordre d'octets à partir du bloc H : sa lambda vaut
+         * exactement 9 dans le dialecte de l'encodeur, quel qu'il soit. */
         if (type == 'H' && big < 0) {
             uint16_t le =
                 (uint16_t)(block_header[1] | ((uint16_t)block_header[2] << 8));
@@ -130,12 +133,12 @@ int stream_display(FILE* in) {
 
         unsigned char* content = malloc(lambda > 0 ? lambda : 1);
         if (content == NULL) {
-            perror("malloc");
+            perror("allocation");
             goto done;
         }
 
         if (lambda > 0 && fread(content, 1, lambda, in) != lambda) {
-            fprintf(stderr, "Truncated block '%c'\n",
+            fprintf(stderr, "Bloc '%c' tronqué\n",
                     safe_block_type((unsigned char)type));
             free(content);
             goto done;
@@ -143,12 +146,13 @@ int stream_display(FILE* in) {
 
         if (type == 'H') {
             if (seen_header) {
-                fprintf(stderr, "Multiple H blocks\n");
+                fprintf(stderr, "Plusieurs blocs H\n");
                 free(content);
                 goto done;
             }
             if (lambda != 9) {
-                fprintf(stderr, "H block must contain exactly 9 bytes\n");
+                fprintf(stderr,
+                        "Le bloc H doit contenir exactement 9 octets\n");
                 free(content);
                 goto done;
             }
@@ -158,12 +162,12 @@ int stream_display(FILE* in) {
             categorie = content[8];
 
             if (categorie > 3) {
-                fprintf(stderr, "Unknown pixel category %u\n", categorie);
+                fprintf(stderr, "Catégorie de pixel inconnue %u\n", categorie);
                 free(content);
                 goto done;
             }
 
-            // Work out how many pixel bytes the final image will have.
+            // Calculer le nombre d'octets de pixels que l'image finale aura.
             uint64_t nb_pixels = (uint64_t)largeur * hauteur;
             uint64_t expected;
 
@@ -173,7 +177,7 @@ int stream_display(FILE* in) {
                 expected = nb_pixels;
             } else {
                 if (nb_pixels > UINT64_MAX / 3) {
-                    fprintf(stderr, "Image too large\n");
+                    fprintf(stderr, "Image trop grande\n");
                     free(content);
                     goto done;
                 }
@@ -181,7 +185,7 @@ int stream_display(FILE* in) {
             }
 
             if (expected > SIZE_MAX || expected > MAX_PIXEL_BYTES) {
-                fprintf(stderr, "Image too large\n");
+                fprintf(stderr, "Image trop grande\n");
                 free(content);
                 goto done;
             }
@@ -189,38 +193,40 @@ int stream_display(FILE* in) {
             pixels_len = (size_t)expected;
             pixels = malloc(pixels_len > 0 ? pixels_len : 1);
             if (pixels == NULL) {
-                perror("malloc");
+                perror("allocation");
                 free(content);
                 goto done;
             }
 
-            // NEB/NVG/C24 start white; palette indices start at entry 0.
+            // NEB/NVG/C24 démarrent en blanc ; les indices de palette
+            // démarrent à l'entrée 0.
             memset(pixels, (categorie == 1 || categorie == 2) ? 0xff : 0,
                    pixels_len);
             seen_header = 1;
         } else if (type == 'C') {
-            // The spec says comments are printable; reject anything else even
-            // though this mode never prints them.
+            // La spécification dit que les commentaires sont imprimables ;
+            // rejeter tout le reste même si ce mode ne les affiche jamais.
             for (uint16_t i = 0; i < lambda; i++) {
                 if (!is_printable_ascii(content[i])) {
-                    fprintf(stderr, "C block contains a non-printable byte\n");
+                    fprintf(stderr,
+                            "Le bloc C contient un octet non imprimable\n");
                     free(content);
                     goto done;
                 }
             }
         } else if (type == 'P') {
             if (seen_data) {
-                fprintf(stderr, "P block after D block\n");
+                fprintf(stderr, "Bloc P après un bloc D\n");
                 free(content);
                 goto done;
             }
             if (seen_palette) {
-                fprintf(stderr, "Multiple P blocks\n");
+                fprintf(stderr, "Plusieurs blocs P\n");
                 free(content);
                 goto done;
             }
             if (lambda == 0 || lambda % 3 != 0 || lambda > sizeof(palette)) {
-                fprintf(stderr, "Invalid P block size\n");
+                fprintf(stderr, "Taille de bloc P invalide\n");
                 free(content);
                 goto done;
             }
@@ -230,26 +236,28 @@ int stream_display(FILE* in) {
             seen_palette = 1;
         } else if (type == 'D') {
             if (!seen_header) {
-                fprintf(stderr, "D block before H block\n");
+                fprintf(stderr, "Bloc D avant le bloc H\n");
                 free(content);
                 goto done;
             }
-            /* P must directly precede the FIRST D block only: after it,
-             * any number of D blocks is legal (multi-block images). */
+            /* P doit précéder directement uniquement le PREMIER bloc D :
+             * après lui, un nombre quelconque de blocs D est légal (images
+             * multi-blocs). */
             if (categorie == 3 && !seen_data &&
                 (!seen_palette || last_type != 'P')) {
                 fprintf(stderr,
-                        "P block must directly precede the first D block\n");
+                        "Le bloc P doit précéder directement le premier bloc "
+                        "D\n");
                 free(content);
                 goto done;
             }
             if (categorie != 3 && seen_palette) {
-                fprintf(stderr, "Unexpected P block\n");
+                fprintf(stderr, "Bloc P inattendu\n");
                 free(content);
                 goto done;
             }
             if ((size_t)lambda > pixels_len - received) {
-                fprintf(stderr, "Too much pixel data\n");
+                fprintf(stderr, "Trop de données de pixels\n");
                 free(content);
                 goto done;
             }
@@ -258,8 +266,8 @@ int stream_display(FILE* in) {
                 for (uint16_t i = 0; i < lambda; i++) {
                     if (content[i] >= palette_colors) {
                         fprintf(stderr,
-                                "Invalid palette index %u (palette has %u "
-                                "colours)\n",
+                                "Indice de palette invalide %u (la palette "
+                                "contient %u couleurs)\n",
                                 content[i], palette_colors);
                         free(content);
                         goto done;
@@ -274,7 +282,7 @@ int stream_display(FILE* in) {
             draw(pixels, pixels_len, largeur, hauteur, categorie, palette,
                  palette_colors);
         } else {
-            fprintf(stderr, "Unknown block type '%c'\n",
+            fprintf(stderr, "Type de bloc inconnu '%c'\n",
                     safe_block_type((unsigned char)type));
             free(content);
             goto done;
@@ -285,37 +293,39 @@ int stream_display(FILE* in) {
     }
 
     if (ferror(in)) {
-        perror("fread");
+        perror("lecture");
         goto done;
     }
 
     if (!seen_header) {
-        fprintf(stderr, "No H block found\n");
+        fprintf(stderr, "Aucun bloc H trouvé\n");
         goto done;
     }
     if (!seen_data) {
-        fprintf(stderr, "No D block found\n");
+        fprintf(stderr, "Aucun bloc D trouvé\n");
         goto done;
     }
     if (categorie == 3 && !seen_palette) {
-        fprintf(stderr, "P block must directly precede the first D block\n");
+        fprintf(stderr,
+                "Le bloc P doit précéder directement le premier bloc D\n");
         goto done;
     }
     if (categorie != 3 && seen_palette) {
-        fprintf(stderr, "Unexpected P block\n");
+        fprintf(stderr, "Bloc P inattendu\n");
         goto done;
     }
     if (received != pixels_len) {
         fprintf(stderr,
-                "Wrong amount of pixel data: expected %zu bytes, got %zu\n",
+                "Quantité de données de pixels incorrecte : attendu %zu "
+                "octets, obtenu %zu\n",
                 pixels_len, received);
         goto done;
     }
 
-    /* Same policy as file mode: never report success if the image could
-     * not actually be written out (full disk, closed pipe). */
+    /* Même politique que le mode fichier : ne jamais signaler un succès si
+     * l'image n'a pas pu être réellement écrite (disque plein, tube fermé). */
     if (fflush(stdout) != 0 || ferror(stdout)) {
-        perror("stdout");
+        perror("sortie standard");
         goto done;
     }
 
