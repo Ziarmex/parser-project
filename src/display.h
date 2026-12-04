@@ -5,12 +5,11 @@
 #include <stdint.h>
 
 /*
- * Affiche une image noir et blanc (NEB) sur la sortie standard.
+ * Display a black & white (NEB) image on stdout.
  *
- * pixels contient le contenu concaténé des blocs D : un bit par pixel,
- * bit de poids fort en premier, les pixels étant stockés de gauche à droite
- * puis de haut en bas.
- * Un bit à 1 est un pixel noir (affiché par 'X'), 0 est blanc (une espace).
+ * pixels holds the concatenated contents of the D blocks: one bit per pixel,
+ * most significant bit first, pixels stored left to right then top to bottom.
+ * A bit set to 1 is a black pixel (printed as 'X'), 0 is white (a space).
  */
 void display_neb(uint32_t largeur, uint32_t hauteur,
                  const unsigned char* pixels, size_t pixels_len);
@@ -19,20 +18,20 @@ void display_nvg(uint32_t largeur, uint32_t hauteur,
                  const unsigned char* pixels, size_t pixels_len);
 
 /*
- * Affiche une image en couleurs 24 bits (C24) sur la sortie standard.
+ * Display a 24-bit colour (C24) image on stdout.
  *
- * pixels contient le contenu concaténé des blocs D : 3 octets par pixel
- * (rouge, vert, bleu), stockés de gauche à droite puis de haut en bas.
+ * pixels holds the concatenated contents of the D blocks: 3 bytes per pixel
+ * (red, green, blue), stored left to right then top to bottom.
  */
 void display_c24(uint32_t largeur, uint32_t hauteur,
                  const unsigned char* pixels, size_t pixels_len);
 
 /*
- * Affiche une image à palette (P8C) sur la sortie standard.
+ * Display a palette (P8C) image on stdout.
  *
- * pixels contient un indice de palette par pixel (les blocs D concaténés).
- * `palette` contient `palette_colors` entrées de 3 octets (rouge, vert, bleu).
- * Les indices doivent être inférieurs à `palette_colors`.
+ * pixels holds one palette index per pixel (the concatenated D blocks).
+ * `palette` holds `palette_colors` entries of 3 bytes (red, green, blue).
+ * Indices must be smaller than `palette_colors`.
  */
 void display_p8c(uint32_t largeur, uint32_t hauteur,
                  const unsigned char* pixels, size_t pixels_len,

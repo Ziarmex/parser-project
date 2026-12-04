@@ -9,21 +9,18 @@
 #include "stream.h"
 #include "writer.h"
 
-// Taille maximale du fichier d'entrée accepté (64 MiB). Le fichier entier est
-// chargé en mémoire : sans limite, un fichier énorme épuiserait la RAM.
+// Largest input file we accept (64 MiB). The whole file is loaded in memory,
+// so without a cap a huge file would exhaust RAM.
 #define MAX_FILE_SIZE ((off_t)64 * 1024 * 1024)
 
 static void print_usage(const char* prog) {
-    fprintf(stderr,
-            "Utilisation : %s <fichier.mp> [--set <i>=<r>,<g>,<b>]...\n",
-            prog);
-    fprintf(stderr,
-            "            %s --mpfy <LETTRE> [--nvg|--c24|--p8c]\n", prog);
-    fprintf(stderr, "            %s --stream <fichier.mp|->\n", prog);
+    fprintf(stderr, "Usage: %s <file.mp> [--set <i>=<r>,<g>,<b>]...\n", prog);
+    fprintf(stderr, "       %s --mpfy <LETTER> [--nvg|--c24|--p8c]\n", prog);
+    fprintf(stderr, "       %s --stream <file.mp|->\n", prog);
 }
 
-// Analyse une redéfinition de palette « index=r,g,b » (chaque valeur entre 0
-// et 255). Retourne 0 en cas de succès, -1 si le texte est invalide.
+// Parse an "index=r,g,b" palette override (every value in 0..255).
+// Returns 0 on success, -1 if the text is invalid.
 static int parse_color(const char* text, unsigned int* index,
                        unsigned char* rgb) {
     unsigned int values[4];
@@ -58,21 +55,20 @@ static int parse_color(const char* text, unsigned int* index,
     return 0;
 }
 
-// Mode génération : ./main --mpfy <LETTRE> [--nvg|--c24|--p8c]
-//   sans option : écrit <LETTRE>.mp      (noir et blanc)
-//   avec --nvg :  écrit <LETTRE>_nvg.mp  (niveaux de gris)
-//   avec --c24 :  écrit <LETTRE>_c24.mp  (couleurs 24 bits)
-//   avec --p8c :  écrit <LETTRE>_p8c.mp  (palette de 256 couleurs)
+// Generate mode: ./main --mpfy <LETTER> [--nvg|--c24|--p8c]
+//   without option: writes <LETTER>.mp      (black & white)
+//   with --nvg:     writes <LETTER>_nvg.mp  (grayscale)
+//   with --c24:     writes <LETTER>_c24.mp  (true colours)
+//   with --p8c:     writes <LETTER>_p8c.mp  (256-colour palette)
 static int run_mpfy(int argc, char* argv[]) {
     int gray = (argc == 4 && strcmp(argv[3], "--nvg") == 0);
     int color = (argc == 4 && strcmp(argv[3], "--c24") == 0);
     int palette_mode = (argc == 4 && strcmp(argv[3], "--p8c") == 0);
-    // argv[2] doit contenir exactement un caractère : vérifier [0] avant [1],
-    // afin qu'une chaîne vide ne nous fasse jamais lire au-delà du NUL final.
+    // argv[2] must be exactly one character: check [0] before [1], so an
+    // empty string never makes us read past its terminating NUL.
     if (argc > 4 || (argc == 4 && !gray && !color && !palette_mode) ||
         argv[2][0] == '\0' || argv[2][1] != '\0') {
-        fprintf(stderr,
-                "Utilisation : %s --mpfy <LETTRE> [--nvg|--c24|--p8c]\n",
+        fprintf(stderr, "Usage: %s --mpfy <LETTER> [--nvg|--c24|--p8c]\n",
                 argv[0]);
         return EXIT_FAILURE;
     }
@@ -95,7 +91,7 @@ static int run_mpfy(int argc, char* argv[]) {
     if (gray) {
         unsigned char bitmap[FONT_W * FONT_H];
         if (font_nvg(letter, bitmap) != 0) {
-            fprintf(stderr, "Lettre non prise en charge : %c\n", letter);
+            fprintf(stderr, "Unsupported letter: %c\n", letter);
             return EXIT_FAILURE;
         }
         rc = mpng_write(filename, FONT_W, FONT_H, 1, bitmap, sizeof(bitmap),
@@ -103,7 +99,7 @@ static int run_mpfy(int argc, char* argv[]) {
     } else if (color) {
         unsigned char bitmap[FONT_W * FONT_H * 3];
         if (font_c24(letter, bitmap) != 0) {
-            fprintf(stderr, "Lettre non prise en charge : %c\n", letter);
+            fprintf(stderr, "Unsupported letter: %c\n", letter);
             return EXIT_FAILURE;
         }
         rc = mpng_write(filename, FONT_W, FONT_H, 2, bitmap, sizeof(bitmap),
@@ -112,7 +108,7 @@ static int run_mpfy(int argc, char* argv[]) {
         unsigned char palette[256 * 3];
         unsigned char bitmap[FONT_W * FONT_H];
         if (font_p8c(letter, palette, bitmap) != 0) {
-            fprintf(stderr, "Lettre non prise en charge : %c\n", letter);
+            fprintf(stderr, "Unsupported letter: %c\n", letter);
             return EXIT_FAILURE;
         }
         rc = mpng_write_p8c(filename, FONT_W, FONT_H, palette, sizeof(palette),
@@ -120,22 +116,22 @@ static int run_mpfy(int argc, char* argv[]) {
     } else {
         const unsigned char* bitmap = font_neb(letter);
         if (bitmap == NULL) {
-            fprintf(stderr, "Lettre non prise en charge : %c\n", letter);
+            fprintf(stderr, "Unsupported letter: %c\n", letter);
             return EXIT_FAILURE;
         }
         rc = mpng_write_neb(filename, FONT_W, FONT_H, bitmap, FONT_H, comment);
     }
 
     if (rc != 0) {
-        fprintf(stderr, "Échec de l'écriture de %s\n", filename);
+        fprintf(stderr, "Failed to write %s\n", filename);
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;
 }
 
-// Lit un fichier régulier entier dans un tampon fraîchement alloué.
-// Retourne 0 et confie le tampon à l'appelant (qui doit le libérer), ou -1
-// après une erreur ; rien ne reste alloué ni ouvert en cas d'échec.
+// Read a whole regular file into a freshly allocated buffer.
+// Returns 0 and hands the buffer to the caller (who must free it), or -1
+// after printing an error; nothing is left allocated or open on failure.
 static int load_file(const char* path, unsigned char** buf_out,
                      size_t* len_out) {
     int rc = -1;
@@ -150,42 +146,40 @@ static int load_file(const char* path, unsigned char** buf_out,
         goto cleanup;
     }
 
-    // Demander à l'OS ce que l'on a ouvert. fopen() réussit sur un répertoire,
-    // et ftell() y renvoie une taille énorme et erronée : exiger un fichier
-    // régulier.
+    // Ask the OS what we opened. fopen() succeeds on a directory, and ftell()
+    // on one gives a huge bogus size, so insist on a regular file.
     if (fstat(fileno(file), &st) != 0) {
         perror("fstat");
         goto cleanup;
     }
     if (!S_ISREG(st.st_mode)) {
-        fprintf(stderr, "%s : n'est pas un fichier régulier\n", path);
+        fprintf(stderr, "%s: not a regular file\n", path);
         goto cleanup;
     }
     if (st.st_size > MAX_FILE_SIZE) {
-        fprintf(stderr, "%s : fichier trop volumineux (max %lld octets)\n",
-                path, (long long)MAX_FILE_SIZE);
+        fprintf(stderr, "%s: file too large (max %lld bytes)\n", path,
+                (long long)MAX_FILE_SIZE);
         goto cleanup;
     }
 
     size = (size_t)st.st_size;
 
-    // malloc(0) peut renvoyer NULL, ce qui ressemblerait à un échec
-    // d'allocation. Un tampon vide convient : l'analyseur le rejette comme
-    // « Ce n'est pas un fichier Mini-PNG ».
+    // malloc(0) may return NULL, which would look like an allocation failure.
+    // An empty buffer is fine: the parser rejects it as "not a Mini-PNG".
     buf = malloc(size > 0 ? size : 1);
     if (!buf) {
-        perror("allocation");
+        perror("malloc");
         goto cleanup;
     }
 
     if (fread(buf, 1, size, file) != size) {
-        perror("lecture");
+        perror("fread");
         goto cleanup;
     }
 
     *buf_out = buf;
     *len_out = size;
-    buf = NULL; // propriété transférée à l'appelant
+    buf = NULL; // ownership passed to the caller
     rc = 0;
 
 cleanup:
@@ -201,71 +195,69 @@ static void report_parse_error(enum mpng_status st, const struct mpng* img) {
     case MPNG_OK:
         break;
     case MPNG_ERR_MAGIC:
-        fprintf(stderr, "Ce n'est pas un fichier Mini-PNG\n");
+        fprintf(stderr, "Not a Mini-PNG file\n");
         break;
     case MPNG_ERR_TRUNCATED:
-        fprintf(stderr, "Bloc '%c' tronqué\n", img->diag.block_type);
+        fprintf(stderr, "Truncated block '%c'\n", img->diag.block_type);
         break;
     case MPNG_ERR_HEADER_SHORT:
-        fprintf(stderr, "Bloc H trop court\n");
+        fprintf(stderr, "H block too short\n");
         break;
     case MPNG_ERR_COMMENT_CHARS:
-        fprintf(stderr, "Le bloc C contient un octet non imprimable\n");
+        fprintf(stderr, "C block contains a non-printable byte\n");
         break;
     case MPNG_ERR_TOO_LARGE:
-        fprintf(stderr, "Image trop grande\n");
+        fprintf(stderr, "Image too large\n");
         break;
     case MPNG_ERR_PIXEL_COUNT:
         fprintf(stderr,
-                "Quantité de données de pixels incorrecte : attendu %llu "
-                "octets, obtenu %zu\n",
+                "Wrong amount of pixel data: expected %llu bytes, got %zu\n",
                 (unsigned long long)img->diag.expected, img->diag.got);
         break;
     case MPNG_ERR_NOMEM:
-        fprintf(stderr, "Mémoire insuffisante\n");
+        fprintf(stderr, "Out of memory\n");
         break;
     case MPNG_ERR_NO_HEADER:
-        fprintf(stderr, "Aucun bloc H trouvé\n");
+        fprintf(stderr, "No H block found\n");
         break;
     case MPNG_ERR_DUPLICATE_HEADER:
-        fprintf(stderr, "Plusieurs blocs H\n");
+        fprintf(stderr, "More than one H block\n");
         break;
     case MPNG_ERR_HEADER_LEN:
-        fprintf(stderr, "Le bloc H doit contenir exactement 9 octets\n");
+        fprintf(stderr, "H block must contain exactly 9 bytes\n");
         break;
     case MPNG_ERR_BAD_CATEGORY:
-        fprintf(stderr, "Catégorie de pixel invalide (attendu 0..3)\n");
+        fprintf(stderr, "Invalid pixel category (expected 0..3)\n");
         break;
     case MPNG_ERR_UNSUPPORTED_CAT:
-        fprintf(stderr, "Catégorie de pixel non prise en charge\n");
+        fprintf(stderr, "Unsupported pixel category\n");
         break;
     case MPNG_ERR_UNKNOWN_BLOCK:
-        fprintf(stderr, "Type de bloc inconnu '%c'\n", img->diag.block_type);
+        fprintf(stderr, "Unknown block type '%c'\n", img->diag.block_type);
         break;
     case MPNG_ERR_BLOCK_ORDER:
-        /* Conservé pour compatibilité ; l'analyseur n'impose plus d'ordre. */
-        fprintf(stderr, "Ordre des blocs invalide\n");
+        /* Kept for compatibility; the parser no longer enforces an order. */
+        fprintf(stderr, "Invalid block order\n");
         break;
     case MPNG_ERR_NO_DATA:
-        fprintf(stderr, "Aucun bloc D trouvé\n");
+        fprintf(stderr, "No D block found\n");
         break;
     case MPNG_ERR_TRAILING_BYTES:
-        fprintf(stderr, "Octets en trop après le dernier bloc\n");
+        fprintf(stderr, "Trailing bytes after the last block\n");
         break;
     case MPNG_ERR_PALETTE_SIZE:
-        fprintf(stderr,
-                "Le bloc P doit contenir entre 1 et 256 couleurs RGB\n");
+        fprintf(stderr, "P block must contain 1..256 RGB colours\n");
         break;
     case MPNG_ERR_MULTIPLE_PALETTE:
-        fprintf(stderr, "Plusieurs blocs P\n");
+        fprintf(stderr, "More than one P block\n");
         break;
     case MPNG_ERR_PALETTE_ORDER:
-        fprintf(stderr,
-                "Le bloc P doit précéder directement le premier bloc D d'une "
-                "image P8C\n");
+        fprintf(
+            stderr,
+            "P block must directly precede the first D block of a P8C image\n");
         break;
     case MPNG_ERR_PALETTE_INDEX:
-        fprintf(stderr, "Indice de palette invalide\n");
+        fprintf(stderr, "Invalid palette index\n");
         break;
     }
 }
@@ -308,7 +300,7 @@ static int apply_overrides(struct mpng* img, const unsigned char* set,
             continue;
         }
         if (img->categorie != MPNG_CAT_P8C || i >= img->palette_colors) {
-            fprintf(stderr, "La couleur %u n'est pas dans la palette\n", i);
+            fprintf(stderr, "Colour %u is not in the palette\n", i);
             return -1;
         }
         img->palette[i * 3] = rgb[i * 3];
@@ -323,8 +315,7 @@ int main(int argc, char* argv[]) {
         return run_mpfy(argc, argv);
     }
 
-    // Mode flux : ./main --stream <fichier.mp|-> affiche les pixels à mesure
-    // qu'ils arrivent.
+    // Stream mode: ./main --stream <file.mp|-> displays pixels as they arrive.
     if (argc >= 2 && strcmp(argv[1], "--stream") == 0) {
         if (argc != 3) {
             print_usage(argv[0]);
@@ -349,8 +340,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    // Redéfinitions de palette : --set <index>=<rouge>,<vert>,<bleu>
-    // (répétable).
+    // Palette overrides: --set <index>=<red>,<green>,<blue> (repeatable).
     unsigned char override_rgb[256 * 3] = {0};
     unsigned char override_set[256] = {0};
 
@@ -360,7 +350,7 @@ int main(int argc, char* argv[]) {
 
         if (strcmp(argv[i], "--set") != 0 || i + 1 >= argc ||
             parse_color(argv[i + 1], &index, rgb) != 0) {
-            fprintf(stderr, "Redéfinition de palette invalide\n");
+            fprintf(stderr, "Invalid palette override\n");
             print_usage(argv[0]);
             return EXIT_FAILURE;
         }
@@ -374,8 +364,7 @@ int main(int argc, char* argv[]) {
     int rc = EXIT_FAILURE;
     unsigned char* buf = NULL;
     size_t len = 0;
-    struct mpng img = {0}; // initialisé à zéro pour que mpng_free() soit sûr
-                           // sur tous les chemins
+    struct mpng img = {0}; // zeroed so mpng_free() is safe on every path
     enum mpng_status st;
 
     if (load_file(argv[1], &buf, &len) != 0) {
@@ -394,11 +383,10 @@ int main(int argc, char* argv[]) {
 
     print_image(&img);
 
-    /* Un échec d'écriture silencieux (disque plein, tube fermé) ne doit pas
-     * être signalé comme un succès : vérifier l'état du flux avant de
-     * quitter. */
+    /* A silent write failure (full disk, closed pipe) must not be
+     * reported as success: check the stream state before exiting. */
     if (fflush(stdout) != 0 || ferror(stdout)) {
-        perror("sortie standard");
+        perror("stdout");
         goto cleanup;
     }
     rc = EXIT_SUCCESS;

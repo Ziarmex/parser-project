@@ -3,8 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Écrit une valeur 16 bits en little-endian. Renvoie 0 en cas de succès,
- * -1 en cas d'erreur. */
+/* Write a 16-bit little-endian value. Returns 0 on success, -1 on error. */
 static int put_le16(FILE* f, uint16_t v) {
     unsigned char b[2] = {
         (unsigned char)(v & 0xff),
@@ -13,13 +12,12 @@ static int put_le16(FILE* f, uint16_t v) {
     return fwrite(b, 1, sizeof(b), f) == sizeof(b) ? 0 : -1;
 }
 
-/* Écrit un bloc : [type:1][longueur:2][contenu:longueur]. */
+/* Write a block: [type:1][length:2][content:length]. */
 static int put_block(FILE* f, char type, const unsigned char* content,
                      size_t len) {
     unsigned char t = (unsigned char)type;
 
-    /* Le champ de longueur fait seulement 2 octets : on refuse ce qui ne
-     * tient pas. */
+    /* The length field is only 2 bytes: refuse what does not fit. */
     if (len > UINT16_MAX) {
         return -1;
     }
@@ -36,7 +34,7 @@ static int put_block(FILE* f, char type, const unsigned char* content,
     return 0;
 }
 
-/* Image noir et blanc : identique à mpng_write() avec la catégorie 0 (NEB). */
+/* Black & white image: same as mpng_write() with category 0 (NEB). */
 int mpng_write_neb(const char* filename, uint32_t largeur, uint32_t hauteur,
                    const unsigned char* pixels, size_t pixels_len,
                    const char* comment) {
@@ -44,17 +42,16 @@ int mpng_write_neb(const char* filename, uint32_t largeur, uint32_t hauteur,
                       comment);
 }
 
-/* Écrit le nombre magique, puis les blocs H, C, P facultatif et D. */
+/* Write the magic number, H, C, optional P and D blocks. */
 static int write_image(const char* filename, uint32_t largeur, uint32_t hauteur,
                        uint8_t categorie, const unsigned char* palette,
                        size_t palette_len, const unsigned char* pixels,
                        size_t pixels_len, const char* comment) {
-    // "x" = création exclusive (O_CREAT | O_EXCL) : échoue si le chemin
-    // existe déjà. Cela empêche aussi de suivre un lien symbolique, donc un
-    // "A.mp -> /un/fichier/important" planté ne pourra jamais être tronqué.
-    // On revient ici sans toucher au chemin, si bien que l'on ne supprime
-    // jamais qu'un fichier que nous avons créé nous-mêmes (voir le nettoyage
-    // ci-dessous).
+    // "x" = exclusive create (O_CREAT | O_EXCL): fail if the path already
+    // exists. That also refuses to follow a symlink, so a planted
+    // "A.mp -> /some/important/file" can never be truncated. We return
+    // here without touching the path, so we only ever delete a file we
+    // created ourselves (see the cleanup below).
     FILE* f = fopen(filename, "wbx");
     if (!f) {
         perror(filename);
@@ -67,7 +64,7 @@ static int write_image(const char* filename, uint32_t largeur, uint32_t hauteur,
         goto done;
     }
 
-    /* Bloc H : largeur (4), hauteur (4), catégorie (1). */
+    /* H block: largeur (4), hauteur (4), categorie (1). */
     unsigned char h[9];
     h[0] = (unsigned char)(largeur & 0xff);
     h[1] = (unsigned char)((largeur >> 8) & 0xff);
@@ -89,16 +86,14 @@ static int write_image(const char* filename, uint32_t largeur, uint32_t hauteur,
         }
     }
 
-    /* Les entrées de palette se placent juste avant le premier bloc D
-     * (images P8C). */
+    /* Palette entries go directly before the first D block (P8C images). */
     if (palette != NULL) {
         if (put_block(f, 'P', palette, palette_len) != 0) {
             goto done;
         }
     }
 
-    /* La longueur d'un bloc fait 16 bits, donc les grandes images
-     * nécessitent plusieurs blocs D. */
+    /* A block length is 16 bits, so large images need several D blocks. */
     size_t written = 0;
     do {
         size_t chunk = pixels_len - written;
@@ -117,14 +112,14 @@ done:
     if (fclose(f) != 0) {
         rc = -1;
     }
-    // Ne pas laisser derrière soi un fichier tronqué ou à moitié écrit.
+    // Do not leave a truncated / half-written file behind.
     if (rc != 0) {
         remove(filename);
     }
     return rc;
 }
 
-/* Écrivain générique : la catégorie (0 = NEB, 1 = NVG...) va dans le bloc H. */
+/* Generic writer: the category (0 = NEB, 1 = NVG...) goes in the H block. */
 int mpng_write(const char* filename, uint32_t largeur, uint32_t hauteur,
                uint8_t categorie, const unsigned char* pixels,
                size_t pixels_len, const char* comment) {
@@ -132,7 +127,7 @@ int mpng_write(const char* filename, uint32_t largeur, uint32_t hauteur,
                        pixels_len, comment);
 }
 
-/* Écrivain avec palette : catégorie 3 (P8C), avec un bloc P avant le bloc D. */
+/* Palette writer: category 3 (P8C), with a P block before the D block. */
 int mpng_write_p8c(const char* filename, uint32_t largeur, uint32_t hauteur,
                    const unsigned char* palette, size_t palette_len,
                    const unsigned char* pixels, size_t pixels_len,

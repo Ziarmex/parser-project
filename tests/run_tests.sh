@@ -78,16 +78,16 @@ else
     ko "stream LE et BE"
 fi
 
-# 7) C-avant-H : rejeté en stream, accepté par l'analyseur fichier.
+# 7) C-avant-H : rejeté en stream, accepté par le parser fichier.
 if "$BIN" --stream "$ROOT/data/comment_before_header.mp" >/dev/null 2>&1; then
     ko "stream devrait rejeter C-avant-H"
 else
     ok "stream rejette C-avant-H"
 fi
 if "$BIN" "$ROOT/data/comment_before_header.mp" >/dev/null 2>&1; then
-    ok "analyseur fichier accepte C-avant-H"
+    ok "parser fichier accepte C-avant-H"
 else
-    ko "analyseur fichier devrait accepter C-avant-H"
+    ko "parser fichier devrait accepter C-avant-H"
 fi
 
 # 8) Polyglotte LE/BE : la priorité LE rend la détection déterministe.
@@ -116,19 +116,18 @@ fi
 printf 'Mini-PNGH\x09\x00\x10\x27\x00\x00\x10\x27\x00\x00\x01' >"$TMP/huge.mp"
 err="$("$BIN" --stream "$TMP/huge.mp" 2>&1 >/dev/null)"
 case "$err" in
-    *"Image trop grande"*) ok "stream rejette les dimensions délirantes avant allocation" ;;
+    *"Image too large"*) ok "stream rejette les dimensions délirantes avant allocation" ;;
     *) ko "stream devrait rejeter proprement (dit : $err)" ;;
 esac
 
-# 12) Un échec d'écriture sur la sortie standard doit faire échouer
-#     le programme.
+# 12) Un échec d'écriture sur stdout doit faire échouer le programme.
 if "$BIN" "$ROOT/data/A.mp" >/dev/full 2>/dev/null; then
     ko "succès mensonger malgré échec d'écriture"
 else
-    ok "échec de la sortie standard → code d'échec"
+    ok "échec stdout → code d'échec"
 fi
 
-# 13) Cas d'erreur de l'analyseur : chaque code atteignable a son message.
+# 13) Cas d'erreur du parser : chaque code atteignable a son message.
 mkdir -p "$TMP/cases"
 if ! bash "$ROOT/tests/gen_error_cases.sh" "$TMP/cases" >"$TMP/error_cases.tsv"; then
     ko "génération des cas d'erreur"
@@ -156,7 +155,7 @@ fi
 
 if "$BIN" "$ROOT/data/french-palette.mp" --set 3=1,2,3 >/dev/null 2>"$TMP/err"; then
     ko "--set doit refuser un indice hors palette"
-elif grep -Fq -- "La couleur 3 n'est pas dans la palette" "$TMP/err"; then
+elif grep -Fq -- "Colour 3 is not in the palette" "$TMP/err"; then
     ok "--set refuse un indice hors palette"
 else
     ko "--set : message inattendu pour un indice hors palette"
@@ -164,7 +163,7 @@ fi
 
 if "$BIN" "$ROOT/data/A.mp" --set 0=1,2,3 >/dev/null 2>"$TMP/err"; then
     ko "--set doit refuser une image non P8C"
-elif grep -Fq -- "n'est pas dans la palette" "$TMP/err"; then
+elif grep -Fq -- "not in the palette" "$TMP/err"; then
     ok "--set refuse une image non P8C"
 else
     ko "--set : message inattendu pour une image non P8C"
@@ -172,7 +171,7 @@ fi
 
 if "$BIN" "$ROOT/data/A.mp" --set 0=1,2 >/dev/null 2>"$TMP/err"; then
     ko "--set doit refuser une syntaxe invalide"
-elif grep -Fq -- "Redéfinition de palette invalide" "$TMP/err"; then
+elif grep -Fq -- "Invalid palette override" "$TMP/err"; then
     ok "--set refuse une syntaxe invalide"
 else
     ko "--set : message inattendu pour une syntaxe invalide"
