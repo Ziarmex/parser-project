@@ -24,7 +24,7 @@ Tout échec affiche un message sur stderr et rend un code non nul.
 ## Tests
 
 ```sh
-make test       # 56 vérifications
+make test       # 53 vérifications
 ```
 
 ## Arborescence
